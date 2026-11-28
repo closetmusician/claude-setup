@@ -9,7 +9,7 @@ description: >-
   agents with different angles and require convergence. Supports a
   mitigation-first branch for live incidents. Trigger phrases: "debug this",
   "fix this bug", "why is this broken", "investigate this error", "root cause
-  analysis", "figure out why". Also fire proactively (do NOT debug directly)
+  analysis", "figure out why". Also use it, instead of debugging directly,
   when the user reports errors, 500s, stack traces, unexpected behavior, or
   "it was working yesterday". NOT for discovering unknown bugs by testing an
   app — /qa or /qa-only. NOT for navigation or page automation — /browse.
@@ -27,14 +27,6 @@ allowed-tools:
 ---
 
 # /investigate: Systematic Debugging
-
-## Which skill? (one-line router)
-
-| Request shape | Skill |
-|---|---|
-| "Why is this specific thing broken?" — root-cause a known bug | `/investigate` (this skill) |
-| "Test what I built / find bugs" → report + health score | `/qa` or `/qa-only` |
-| "Open / screenshot / automate a page" | `/browse` |
 
 ## Iron Law
 
@@ -54,11 +46,9 @@ You may not declare the investigation DONE unless your final message contains:
    the original repro run before the fix (fails) and after it (passes) instead.
 3. **Full test suite output** pasted — no regressions.
 
-Under time pressure the status becomes DONE_WITH_CONCERNS or BLOCKED and you
-name exactly which gate element is missing. "The fix works, I'll skip the
-test" is not an available option — the fail-then-pass proof IS the proof that the
-root cause was real. Time pressure historically breaks this verification tail,
-not the root-causing; the gate exists for exactly that moment.
+Under time pressure, report DONE_WITH_CONCERNS or BLOCKED and name the missing
+gate item. Do not skip the before-and-after proof. It is what shows the root
+cause was real, and time pressure tends to break this step first.
 
 ---
 
@@ -88,15 +78,15 @@ Phase 1.
 
 ## Method Selection (choose before Phase 1)
 
-**Parallel Convergence — PRIMARY method, default for anything non-trivial.**
-Spawn 2-3 investigation subagents (Task tool), each with a DIFFERENT angle,
+**Parallel Convergence: the default for anything non-trivial.**
+Spawn 2-3 investigation subagents (Task tool, with a `model` named on each), each with a different angle,
 and require convergence before accepting a root cause. Use when any of: the
 bug spans more than one file, the stack trace doesn't point at an obvious
 line, the bug is intermittent, multiple plausible causes exist, or a first
 quick look didn't reveal the cause. This pattern has produced the fastest
 correct root causes in practice ("3/3 agents agree").
 
-**Linear Solo.** Run Phases 1-5 yourself, sequentially. Use ONLY when the bug
+**Linear Solo.** Run Phases 1-5 yourself, sequentially. Use it only when the bug
 is trivially localized: deterministic repro AND single file AND the error
 message names the exact line.
 
@@ -107,9 +97,8 @@ message names the exact line.
 
 ### Parallel Convergence protocol
 
-1. **Spawn 2-3 agents in ONE message** (they run concurrently). Each prompt
-   contains: the full symptom description, repro steps, relevant paths, and
-   exactly ONE angle:
+1. **Spawn 2-3 agents in one message.** Each prompt contains: the full symptom
+   description, repro steps, relevant paths, and exactly one angle:
    - **Angle A — recent changes:** `git log` / `git diff` since last-known-good;
      assume the bug is in the diff. Report which change and why.
    - **Angle B — data flow:** trace the failing value from input to the error
@@ -128,8 +117,8 @@ message names the exact line.
 4. **Surface subagent failures immediately.** If any agent errors, stalls, or
    returns nothing, say so to the user in your very next message ("Agent B
    (data-flow) failed: <error>") and either respawn it once or continue with
-   the remaining agents — explicitly. NEVER silently continue as if it had
-   reported; a silently missing angle looks identical to "no findings there."
+   the remaining agents, and say which. Do not continue as if it had reported,
+   because a silently missing angle looks identical to "no findings there."
 5. After convergence, YOU still run Phases 3-5 (confirm, fix, verify). Agent
    agreement is evidence, not proof.
 
@@ -140,10 +129,10 @@ message names the exact line.
 Gather context before forming any hypothesis.
 
 1. **Collect symptoms:** read the error messages, stack traces, and repro
-   steps carefully. If context is missing, ask ONE question at a time via
-   AskUserQuestion.
+   steps carefully. If context is missing, find what you can first, then ask
+   one batched AskUserQuestion.
 2. **Read the code:** trace the code path from the symptom back to potential
-   causes. Grep for all references; Read to understand the logic.
+   causes.
 3. **Check recent changes:**
    ```bash
    git log --oneline -20 -- <affected-files>
@@ -162,16 +151,9 @@ what is wrong and why.
 
 ## Phase 2: Pattern Analysis
 
-Check if this bug matches a known pattern:
-
-| Pattern | Signature | Where to look |
-|---------|-----------|---------------|
-| Race condition | Intermittent, timing-dependent | Concurrent access to shared state |
-| Nil/null propagation | NoMethodError, TypeError | Missing guards on optional values |
-| State corruption | Inconsistent data, partial updates | Transactions, callbacks, hooks |
-| Integration failure | Timeout, unexpected response | External API calls, service boundaries |
-| Configuration drift | Works locally, fails in staging/prod | Env vars, feature flags, DB state |
-| Stale cache | Shows old data, fixes on cache clear | Redis, CDN, browser cache, Turbo |
+Check whether the bug matches a known pattern: race condition, null
+propagation, state corruption, integration failure, configuration drift or
+stale cache.
 
 **External pattern search:** if the bug matches no known pattern, WebSearch
 for "{framework} {generic error type}" and "{library} {component} known
@@ -194,9 +176,9 @@ Before writing ANY fix, verify the hypothesis.
    3 hypotheses tested, none match. This may be an architectural issue
    rather than a simple bug.
 
-   A) Continue investigating — I have a new hypothesis: [describe]
-   B) Escalate for human review — this needs someone who knows the system
-   C) Add logging and wait — instrument the area and catch it next time
+   - Keep investigating: I have a new hypothesis: [describe]
+   - Escalate for human review: this needs someone who knows the system
+   - Add logging and wait: instrument the area and catch it next time
    ```
 
 **Red flags — if you catch yourself doing any of these, slow down:**
@@ -221,16 +203,16 @@ Once root cause is confirmed:
 5. **Blast-radius gate — fix touches >5 files → AskUserQuestion:**
    ```
    This fix touches N files. That's a large blast radius for a bug fix.
-   A) Proceed — the root cause genuinely spans these files
-   B) Split — fix the critical path now, defer the rest
-   C) Rethink — maybe there's a more targeted approach
+   - Proceed: the root cause genuinely spans these files
+   - Split the fix: fix the critical path now, defer the rest
+   - Rethink the fix: maybe there's a more targeted approach
    ```
 
 ## Phase 5: Verification & Report
 
-**Fresh verification:** reproduce the ORIGINAL bug scenario and confirm it no
-longer occurs. Not optional — a green test suite without re-running the
-original repro does not count.
+**Fresh verification:** re-run the original repro and confirm the bug is gone.
+This is the after-fix run that Completion Gate item 2 asks for. A green suite
+alone does not count.
 
 Then output the structured report (this block is Completion Gate element #1):
 
@@ -255,14 +237,6 @@ Status:          DONE | DONE_WITH_CONCERNS | BLOCKED
 
 - **3+ failed fix attempts → STOP and question the architecture.** Wrong
   architecture, not failed hypothesis.
-- **Never apply a fix you cannot verify.** If you can't reproduce and confirm,
-  don't ship it.
-- **Never say "this should fix it."** Verify and prove it. Run the tests.
-- **Fix touches >5 files → AskUserQuestion** about blast radius first.
-- **Surface every subagent failure immediately** — never report a synthesis
-  over silently-missing agent results.
-- **Mitigations are always labeled** `mitigation: ... — root cause pending`;
-  they never close an investigation.
 - **Completion status:**
   - DONE — root cause found, fix applied, regression test written
     if the owner asked for tests (fail→pass shown), full suite passes, original repro re-verified

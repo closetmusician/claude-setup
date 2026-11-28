@@ -37,7 +37,6 @@ Optimized for density. Same rigor as verbose PRDs but you must not lose specific
 - Data Model lives under §7 Engineering (after effort estimates) — keeps all eng-facing content together
 - Prose that restates tables is banned
 - Wireframes: 3-5 per feature PRD for major interaction patterns
-- Acceptance criteria minimums are guidance, not floors
 - Compact formatting preferred (inline pipes, dense bullets) over multi-line prose
 
 ## Core Principles
@@ -50,23 +49,9 @@ Optimized for density. Same rigor as verbose PRDs but you must not lose specific
 6. **Implementation-ready requirements.** Each P0/P1 gets numbered acceptance criteria mapping to test cases.
 7. **Hypotheses tied to measurable KPIs.** Each feature gets a KPI table (qual primary for early-stage, quant for mature).
 
-### End-User POV Rule (Hard Enforcement)
+### End-User POV Rule
 
-**§1-6 must be written entirely in user-facing language. No exceptions.**
-
-Implementation detail — libraries, protocols, architecture patterns, data schemas, service internals, algorithms, regex patterns, field mappings — belongs ONLY in §7 Engineering or in the TAR. If content cannot be translated to user-facing language or has no direct user/business impact, it does not belong in the PRD.
-
-**The test:** Can a product stakeholder read this sentence and understand why it matters to users? If no — translate to user impact or remove entirely. There is no "sparingly OK" exception for §2 acceptance criteria.
-
-**Acceptance criteria rule:** Each acceptance criterion describes observable system behavior in user terms. Concrete values (field lengths, timeouts, colors) are fine when they describe what the user sees. Internal values (array indices, token budgets, buffer sizes, data field names) fail the test.
-
-**Bad (eng detail in §1-6):**
-> "The BFF normalizes the source field on each retrieved_docs entry to a single canonical type: 'chunks, keyword' → 'documents'"
-
-**Good (user-facing in §1-6):**
-> "Citation pills are color-coded by source type: gray for documents, purple for web results, orange for news articles"
-
-**Where the eng detail goes:** §7 Engineering or the TAR.
+§1-6 are written entirely in user-facing language. Implementation detail goes only in §7 Engineering or the TAR. The full rule, its test and the Bad/Good example: `references/quality-patterns.md` §9.
 
 ### Density Rules
 
@@ -137,9 +122,9 @@ Assess what the user brought (raw notes, brief, verbal description, custom templ
 
 **Checkpoint:** Write `<working-name>-context.md` with extracted context and identified gaps.
 
-### Step 2: Interview for Gaps (MANDATORY — NEVER SKIP)
+### Step 2: Interview for Gaps (always runs)
 
-**HARD GATE:** Execute this step even if the user's input appears complete. "Already covered" is not a reason to skip — user confirmation IS the point. If a mandatory question was answered in Step 1, state your understanding and ask the user to confirm or correct. Do NOT silently assume. Skipping = protocol violation.
+**HARD GATE: run this step even when the input looks complete.** The user's confirmation is the point, so "already covered" is not a reason to skip. If Step 1 already answered a mandatory question, state your understanding and ask the user to confirm or correct it.
 
 **Procedure:** Use `AskUserQuestion` for ALL interview questions. Batch into 3 rounds (max 4 questions per call). If a mandatory question was already answered in Step 1, pre-fill your understanding as the question description and ask the user to confirm or correct via the "Other" escape hatch. Do NOT proceed to Step 3 without answers to all 3 rounds.
 
@@ -232,15 +217,15 @@ Use web search to strengthen data-driven foundation:
 **⚠️ RE-ANCHORING CHECKPOINT — Context decay is real.**
 By this point, 15-20+ messages have elapsed since skill load. You MUST re-read these instructions before proceeding. Do NOT draft from memory.
 
-**Step 4a: Setup (MANDATORY)**
+**Step 4a: Setup (required; the hooks key on the sentinel)**
 1. Create sentinel directory: `mkdir -p docs/.prd-writer`
 2. Create sentinel: `touch docs/.prd-writer/.gate-prd-draft`
 3. Read `templates/diligent-prd-template.md` (Mode A) or `templates/prd-lite-template.md` (Mode B) — DO NOT SKIP THIS READ
 4. Read `references/quality-patterns.md`
 
-**Step 4b: Spawn drafting subagent (MANDATORY — prevents context decay)**
+**Step 4b: Spawn drafting subagent (required; a fresh context drafts from the files)**
 
-Do NOT write the PRD inline from the main conversation. Spawn a fresh subagent via the Task tool (`subagent_type: "general-purpose"`, `model: opus` — the PRD is the primary artifact; drafting is judgment-tier work) with:
+Do NOT write the PRD inline from the main conversation. Spawn a fresh subagent via the Agent tool (`subagent_type: "general-purpose"`, `model: opus` — the PRD is the primary artifact; drafting is judgment-tier work) with:
 - The scaffold from `templates/prd-scaffold.md` (copy it into the prompt verbatim)
 - The interview checkpoint (`<working-name>-interview.md`)
 - The context checkpoint (`<working-name>-context.md`)
@@ -250,7 +235,7 @@ Do NOT write the PRD inline from the main conversation. Spawn a fresh subagent v
 
 The subagent writes the PRD by filling the scaffold — this ensures structural compliance regardless of how long the preceding conversation was. The subagent does not load CLAUDE.md or this skill: every rule it must obey travels in the prompt above.
 
-**Step 4c: Validate (MANDATORY, NON-SKIPPABLE, EVIDENCED)**
+**Step 4c: Validate (every draft, with pasted evidence)**
 
 After the subagent writes the PRD, run:
 ```bash
@@ -263,10 +248,7 @@ Three hard rules:
 2. **The validator's output is evidence, and evidence travels.** Capture the command's full stdout/stderr and exit code. You will paste it verbatim into the Step 5 summary. A summary that claims "validation passed" without the pasted output is an unverified completion claim — do not make it.
 3. If validation fails, fix the specific issues it reports and re-run until exit 0. Do NOT regenerate from scratch.
 
-- *Positive example:* Step 5 summary contains a fenced block with `$ validate-prd.sh docs/briefcase-prd.md --mode full` followed by the validator's actual output lines and `exit 0`.
-- *Negative example:* Step 5 summary says "✓ Passed structural validation" with no command output shown — that is a claim, not evidence; the step is incomplete.
-
-If the script itself is missing or crashes (script failure, not validation failure), do not skip validation — manually check the PRD against the section list in `templates/diligent-prd-template.md` and the REQ-format rules below, and paste your manual checklist results into the summary, stating that the validator was unavailable.
+If the script itself is missing or crashes (script failure, not validation failure), do not skip validation — manually check the PRD against the section list in `templates/diligent-prd-template.md` and the REQ-format rules in `references/quality-patterns.md` §2, and paste your manual checklist results into the summary, stating that the validator was unavailable.
 
 **Step 4d: Remove sentinel**
 ```bash
@@ -274,151 +256,11 @@ rm -f docs/.prd-writer/.gate-prd-draft
 rmdir docs/.prd-writer 2>/dev/null || true
 ```
 
-**Section-specific guidance:**
-
-#### TL;DR
-One sentence: gap + mechanism + projected impact. Not a description — a pitch.
-
-#### Table of Contents
-Always include. Auto-generated links to all H2/H3.
-
-#### Problem Definition
-Objective, context, strategic drivers, success measures. Include "why now." Back with evidence. **Do NOT include user pain points here** — those belong in JTBDs as evidence. **All language must be user/business-facing.** No architecture, protocols, libraries, or eng investigation notes. If the "why now" is technical debt or system fragility, frame it as user impact ("users lose data during long sessions") not eng cause ("SignalR lacks token refresh").
-
-#### Opportunity Size
-Show projection math. Reference precedents. Be honest about assumptions.
-
-#### Jobs to Be Done & Requirements
-
-**This is the core. Each JTBD is self-contained — problem, evidence, hypothesis, KPIs, requirements, AND business rules all in one place.**
-
-**Anti-bloat principle:** Requirements *fall from* the JTBD — each exists because the job can't be done without it. The JTBD provides the "why"; requirements provide the "what." Don't restate the problem inside each requirement. One sentence of scope, then straight to behaviors.
-
-**Per-JTBD structure:**
-1. JTBD heading with job statement
-2. Job statement in persona format
-3. Evidence (user pain points with data — this is where "user voice" lives, not in Problem Definition)
-4. Hypothesis: *If we [X], THEN [Y] because [Z].*
-5. KPI table (qual primary for early-stage, quant for mature)
-6. Requirements ordered P0 -> P1 -> P2
-7. Cross-Cutting Rules subsection (only when complexity warrants dedicated REQ-IDs)
-
-**Requirement ID format (the ONLY accepted scheme):** `**REQ-NNN:**` — e.g., REQ-001, REQ-010. Sub-areas use hierarchical suffixes: REQ-001a, REQ-001b. Individual acceptance criteria are referenced as `REQ-001.3` (req ID + item number). Do NOT invent per-feature prefixes (AC-1, BRF-2, AUTH-3 are all rejected) — `validate-prd.sh` and the write-gate hook fail any PRD without `**REQ-NNN:**` headers.
-
-**Per-requirement-area structure:**
-```
-**REQ-001: Name** (P0)                          ← area-level default priority
-[1-2 sentence scope. What it does, key constraint.]
-1. [P0] [Acceptance criterion — maps to one test case]
-2. [P0] [Another criterion]
-3. [P1] [Polish/enhancement criterion — overrides area default]
-```
-
-**Requirement formatting rules (hard enforcement):**
-
-1. **Per-requirement priority.** Every numbered requirement gets a `[P0]`, `[P1]`, or `[P2]` tag at the start. The area header sets the default priority; individual requirements SHOULD override it when appropriate. Don't blindly inherit — apply the priority judgment heuristic below.
-
-2. **Two-statement limit.** Each numbered requirement is at most 2 logical statements (period- or semicolon-separated). If a requirement needs more, split it into a separate numbered requirement. This forces atomic, testable behaviors.
-
-3. **Five-requirement cap per area.** If a requirement area would exceed 5 numbered requirements, decompose it into sub-areas using hierarchical IDs: `REQ-002a: Pill Layout`, `REQ-002b: Pill Styling`. Each sub-area inherits the parent's default priority and follows the same rules (≤5 reqs, 2-statement limit). This prevents monolithic requirement blocks that obscure priority and scope.
-
-**Priority judgment heuristic (apply to every numbered item):**
-
-The area header is a starting point, not a stamp. A P0 area can — and often should — contain P1 and P2 items. The litmus test: **if this item shipped broken or missing, would the feature be unusable or misleading?** If yes → P0. If the feature works correctly but looks rough or misses a polish detail → P1. If it's an optimization or enhancement with no user-visible degradation on skip → P2.
-
-| P0 — must ship | P1 — should ship | P2 — defer |
-|----------------|------------------|------------|
-| Core happy-path behavior | Visual polish (specific colors, icons, animations) | Analytics events |
-| Data integrity / correctness | Disambiguation for edge cases (e.g., duplicate names) | Performance optimization |
-| Error states that prevent user confusion | Hover/preview interactions | Cross-mode parity (agent modes) |
-| Security / access control | Keyboard accessibility refinements | Advanced tooltip behaviors |
-| Graceful degradation (no broken UI) | Specific truncation limits | Mobile-specific interactions |
-
-**Healthy ratio target:** Within a P0 area, expect roughly 60-70% of items to remain P0, 25-35% to be P1, and 0-10% to be P2. If every item in an area is P0, you're likely not applying enough judgment — re-examine visual polish, analytics, edge-case handling, and accessibility refinements as P1 candidates.
-
-**Safety check:** After assigning priorities, verify that all P0 items together form a coherent, shippable feature. An engineer building only P0 items should produce something that works end-to-end without broken states or confusing UX. If skipping a P1 item would leave the P0 set in a broken state (e.g., a click handler with no visual affordance), promote it back to P0.
-
-**P2 requirements:** `[P2]` tag + one-line description, no acceptance criteria.
-
-**Business rules placement (mix approach):**
-- **Simple constraints** (field validation, role checks, format rules): inline as acceptance criteria under the REQ they govern (e.g., "4. Only users with Editor role can invoke")
-- **Complex cross-cutting rules** (permission models spanning multiple REQs, state machines, lifecycle transitions): dedicated REQ-IDs in a "Cross-Cutting Rules" subsection within the JTBD or at end of §2
-
-**Acceptance criteria rules:**
-- Observable system behavior, not user action
-- Concrete values: field names, max lengths, valid states
-- Each independently falsifiable (one test case per item)
-- Each numbered item starts with `[P0]`, `[P1]`, or `[P2]` — inherits area default unless overridden
-- Max 2 logical statements per numbered item (split if more)
-- Max 5 numbered items per requirement area (decompose into sub-areas with hierarchical IDs if more)
-- Order: happy path -> error/validation -> edge cases -> constraints/permissions
-- **Minimum count:** Every P0 requirement area must have ≥2 acceptance criteria. If you can't identify at least 2, the requirement is too vague — split or rewrite it.
-
-**Priority tiers within each JTBD's build scope:** P0 = must ship, P1 = should ship, P2 = defer.
-
-#### UX Flows
-
-Dedicated section immediately after JTBD & Requirements. Organized by JTBD — each flow references requirement IDs it satisfies. **JTBDs define the "what"; UX flows show the "how."** Don't re-describe requirements, reference by ID (`-> See REQ-002`).
-
-**Per-JTBD UX subsection:**
-
-**1. Interaction Flows** — Compact numbered flow per user journey. Each flow:
-- References requirement IDs it satisfies (e.g., `→ REQ-001, REQ-002`)
-- Numbered steps: user trigger → system response → final output
-- Concrete example inputs
-- Streaming/real-time states where applicable
-
-```
-### JTBD-1: [abbreviated]
-#### Flow: [Feature] → REQ-001, REQ-002
-1. User [trigger]
-2. System [response]
-3. Output: [format]
-```
-
-**2. Edge Flows (illustrative)** — Show business rules in action via representative scenarios. Purpose: make constraints concrete for stakeholders and designers. These are NOT exhaustive — eng planning will expand into the full edge-case matrix. Include 1-2 per JTBD when meaningful rules exist.
-
-```
-### Edge Flow: [Rule Name] → REQ-010, REQ-001.4
-1. User [attempts action that triggers rule]
-2. System [checks constraint]
-3. System [enforces — error/block/redirect]
-4. User [recovery path]
-```
-
-**Guidance note in template:** "Eng planning will enumerate the full edge-case matrix from these illustrative flows."
-
-**3. ASCII Wireframes (for major interaction patterns)** — Include 3-5 per feature PRD. Use box-drawing characters (┌ ┐ └ ┘ ─ │ ├ ┤). Focus on complex multi-panel layouts, forms with many fields, state machines, and multi-step workflows. Place with the JTBD flow they illustrate.
-
-**Cross-cutting UX (once, after all JTBD flows):**
-
-**4. Information Architecture** — Where feature lives. Containment hierarchy. What doesn't change.
-
-**5. Component Specs (new components only):**
-For each new UI component, define:
-- **States**: all visual states (default, loading, completed, error, empty)
-- **Visual treatment**: background, borders, colors, layout (reference design system tokens)
-- **Interaction behavior**: click, expand, filter, hover
-- **Constraints**: max lines, truncation, scroll behavior
-
-```
-**ComponentName:**
-- [State]: [visual treatment + content layout]
-- [State]: [visual treatment + content layout]
-- Click/expand: [behavior]
-- Constraints: [limits]
-```
-
-**6. Use Cases Table** — Map scenarios to JTBDs, features, triggers, outputs.
-
-#### Risks & Out of Scope
-Risks with mitigations + out of scope. Be explicit.
-
-#### Legacy Reference (optional)
-Only when replacing existing system. Context only — does NOT drive requirements.
-
-#### Engineering (§7)
-Two subsections: (1) Effort Estimates — ranges, not points; backend vs. client split; staffing needs; blockers/dependencies. (2) Data Model (if applicable) — tables/columns, API endpoints, state machines, tracking requirements. Effort first, data model second.
+**Section rules live in the files the drafter receives:** `templates/prd-scaffold.md` (section
+order and per-section TODO notes) and `references/quality-patterns.md` (TL;DR, REQ-ID format,
+acceptance criteria, priority judgment, UX flows, wireframes, component specs, risks, density).
+Step 4a reads the template and `references/quality-patterns.md` into this session, so iteration
+(Step 6) and critique use the same rules.
 
 ### Step 5: Output and Present
 
@@ -446,8 +288,6 @@ Run three checks and output a short results table:
 1. **REQ-ID gap scan:** list every REQ-NNN per file (`grep -o 'REQ-[0-9a-z]*' <file> | sort -u`). Flag numbering gaps within a file and duplicate IDs across files that are supposed to share an ID space.
 2. **Cross-ref / TOC check:** every `→ See REQ-...` and every link to a sibling PRD must resolve to an existing ID/file; every TOC entry must match an actual heading. Flag dangling references.
 3. **Propagation checklist:** for each behavior changed in THIS PRD, list sibling files that reference it (grep the suite for the REQ-ID and key nouns) and confirm each was either updated or consciously left unchanged — one row per sibling, no blanket "all consistent" claims.
-- *Positive example:* master PRD renames REQ-012 → REQ-012a/b; Step 5c greps children, finds `feature-3.md` still cites REQ-012, fixes it, shows both files in the table.
-- *Negative example:* declaring "suite is consistent" after editing only the master file, without grepping the children — that's an unverified claim, the exact failure this step exists to prevent.
 
 ### Step 6: Iterate
 
@@ -459,7 +299,7 @@ Applies when: any iteration's goal is to shorten, condense, tighten, or "make mo
 
 Procedure: before presenting the compressed version, keep the pre-compression file (copy to `docs/temp/<working-name>-precompress.md`), then invoke the `diff-audit` skill (Skill tool) with the pre- and post-compression files. Every semantic loss it reports (missing behavior, modified behavior, degraded specificity) must be either restored into the compressed version or explicitly approved by the user via `AskUserQuestion` — one loss list, user confirms. Then re-run Step 4c validation on the compressed file.
 - *Positive example:* compression drops "retry up to 3 times with backoff" to "retries on failure"; diff-audit flags degraded specificity; you restore the concrete value before presenting.
-- *Negative example:* presenting a 40%-shorter PRD with "no content lost, only formatting tightened" and no diff-audit run — 6 sessions of verbosity↔specificity oscillation came from exactly this claim.
+- *Negative example:* presenting a 40%-shorter PRD with "no content lost, only formatting tightened" and no diff-audit run. That claim is what this gate checks.
 
 ### Step 7: Adversarial Review (Recommended)
 
@@ -479,9 +319,9 @@ Use `AskUserQuestion` to offer `/prd-review` after user is satisfied (ONE questi
 
 1. **Embed the rules verbatim in EVERY subagent prompt.** Each rewrite subagent's prompt MUST contain, copied verbatim (not summarized, not referenced by path):
    - the full scaffold from `templates/prd-scaffold.md`
-   - the **End-User POV Rule** block (from Core Principles above, including the Bad/Good example)
-   - the **Requirement ID format**, **Requirement formatting rules (hard enforcement)**, and **Acceptance criteria rules** blocks (from Step 4 guidance above)
-   - *Positive example:* prompt contains "### End-User POV Rule ... §1-6 must be written entirely in user-facing language ..." pasted in full.
+   - **`references/quality-patterns.md` §9 End-User POV** (including the Bad/Good example)
+   - **`references/quality-patterns.md` §2** Requirement IDs, Acceptance Criteria, formatting rules and priority judgment
+   - *Positive example:* prompt contains "## 9. End-User POV (§1-6) ... Sections 1-6 must be written entirely in user-facing language ..." pasted in full.
    - *Negative example:* prompt says "apply the prd-writer End-User POV rule and AC formatting (see ~/.claude/skills/prd-writer/SKILL.md)" — the subagent never reads that path; jargon leaks straight through. This exact failure produced "_documentAttachmentsLock in acceptance criteria".
 
 2. **Scope = EVERY requirement in the file, never a named hit-list.** The prompt must instruct: "Apply these rules to EVERY requirement area and every acceptance criterion in the document, top to bottom. Do not stop at the examples named in this prompt." If specific problem areas are known, name them as *examples of the pattern*, never as the work list.

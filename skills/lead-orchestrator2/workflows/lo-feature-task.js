@@ -257,7 +257,7 @@ async function produceChecked(make, path, name, phaseName) {
   for (let n = 1; n <= 2; n++) {
     const r = await make(note, n)
     if (!r) { note = 'the previous agent returned nothing, so the artifact may be missing'; continue }
-    const c = await agent(checkPrompt(path), { label: `check:${name}${n > 1 ? '-redo' : ''}`, phase: phaseName,
+    const c = await agent(checkPrompt(path), { agentType: 'build-worker', label: `check:${name}${n > 1 ? '-redo' : ''}`, phase: phaseName,
       model: 'haiku', effort: 'low', schema: CHECK })
     if (c && c.validate_exit === 0) return { r }
     note = `artifact check failed for ${path}: ${c ? c.output_tail : 'the check agent returned nothing'}`
@@ -269,10 +269,10 @@ async function produceChecked(make, path, name, phaseName) {
 // Usage:   const why = await fixAndRegreen('review', 'Fix every P0 and P1 in ...'); if (why) escalate
 // Gotchas: returns '' when the fix passed GATE-GREEN and the FixRed checks, else the failure reason.
 async function fixAndRegreen(stage, note) {
-  const c = await agent(coderPrompt(note, true), { label: `coder:fix-${stage}`, phase: 'GREEN', model: 'sonnet', schema: ART })
+  const c = await agent(coderPrompt(note, true), { agentType: 'build-worker', label: `coder:fix-${stage}`, phase: 'GREEN', model: 'sonnet', schema: ART })
   if (!c) return `the coder fix after ${stage} returned nothing`
   if (blocked(c)) return `the coder fix after ${stage} reported BLOCKED`
-  const g = await agent(gateFixPrompt(`fix-${stage}`), { label: `gate-green:after-fix-${stage}`, phase: 'GREEN',
+  const g = await agent(gateFixPrompt(`fix-${stage}`), { agentType: 'build-worker', label: `gate-green:after-fix-${stage}`, phase: 'GREEN',
     model: 'haiku', effort: 'low', schema: GATE_FIX })
   return greenFailure(g) || fixRedFailure(g, stage)
 }
@@ -280,8 +280,8 @@ async function fixAndRegreen(stage, note) {
 // ---- Step 1: architect (optional) --------------------------------------------------------
 if (ARCH) {
   phase('Design')
-  let arch = await agent(archPrompt(''), { label: 'arch', phase: 'Design', model: 'sonnet', schema: ART })
-  if (!arch) arch = await agent(archPrompt('the previous architect returned nothing'), { label: 'arch:retry', phase: 'Design', model: 'sonnet', schema: ART })
+  let arch = await agent(archPrompt(''), { agentType: 'build-worker', label: 'arch', phase: 'Design', model: 'sonnet', schema: ART })
+  if (!arch) arch = await agent(archPrompt('the previous architect returned nothing'), { agentType: 'build-worker', label: 'arch:retry', phase: 'Design', model: 'sonnet', schema: ART })
   if (!arch) return escalate('Design', 'the architect returned nothing twice')
 }
 
@@ -292,9 +292,9 @@ let redWhy = ''
 for (let n = 1; n <= 2 && !red; n++) {
   const extra = redWhy ? `RETRY. The RED gate rejected the previous attempt: ${redWhy}` : ''
   const qa = await agent(qaPrompt('acceptance-red', 'qa-test-writer', 'none', extra),
-    { label: n === 1 ? 'qa-red' : 'qa-red:retry', phase: 'RED', model: 'sonnet', schema: ART })
+    { agentType: 'build-worker', label: n === 1 ? 'qa-red' : 'qa-red:retry', phase: 'RED', model: 'sonnet', schema: ART })
   if (!qa) { redWhy = 'the QA agent returned nothing, so the artifact may be missing'; continue }
-  const g = await agent(gateRedPrompt(n), { label: n === 1 ? 'gate-red' : 'gate-red:retry', phase: 'RED',
+  const g = await agent(gateRedPrompt(n), { agentType: 'build-worker', label: n === 1 ? 'gate-red' : 'gate-red:retry', phase: 'RED',
     model: 'haiku', effort: 'low', schema: GATE_RED })
   redWhy = redFailure(g)
   if (!redWhy) red = g
@@ -308,10 +308,10 @@ phase('GREEN')
 let greenWhy = ''
 let green = false
 for (let n = 1; n <= 2 && !green; n++) {
-  const c = await agent(coderPrompt(greenWhy), { label: n === 1 ? 'coder' : 'coder:fix-green', phase: 'GREEN', model: 'sonnet', schema: ART })
+  const c = await agent(coderPrompt(greenWhy), { agentType: 'build-worker', label: n === 1 ? 'coder' : 'coder:fix-green', phase: 'GREEN', model: 'sonnet', schema: ART })
   if (!c) { greenWhy = 'the previous coder returned nothing. Finish the task and write the artifact.'; continue }
   if (blocked(c)) return escalate('GREEN', `coder reported ${c.verdict}`, c)
-  const g = await agent(gateGreenPrompt(n), { label: n === 1 ? 'gate-green' : 'gate-green:retry', phase: 'GREEN',
+  const g = await agent(gateGreenPrompt(n), { agentType: 'build-worker', label: n === 1 ? 'gate-green' : 'gate-green:retry', phase: 'GREEN',
     model: 'haiku', effort: 'low', schema: GATE_GREEN })
   greenWhy = greenFailure(g)
   green = !greenWhy
@@ -323,7 +323,7 @@ log(`${T}: GREEN gate passed`)
 phase('Review')
 const reviewOnce = async (round) => {
   const out = await produceChecked((note, n) => agent(reviewPrompt(note),
-    { label: round === 1 ? (n === 1 ? 'review' : 'review:redo') : 'review:round2', phase: 'Review', model: 'opus', schema: REVIEW }),
+    { agentType: 'review-worker', label: round === 1 ? (n === 1 ? 'review' : 'review:redo') : 'review:round2', phase: 'Review', model: 'opus', schema: REVIEW }),
     artifacts.review, 'review', 'Review')
   return out
 }
@@ -351,7 +351,7 @@ async function qaCycle(key) {
   const extra = key === 'c1' ? c1Extra : c2Extra
   const once = (round) => produceChecked((note, n) => agent(qaPrompt(phaseName, 'qa-tester', cycleInputs,
     [extra, round > 1 ? `Round 2 after a coder fix of the bugs in ${artifacts[key]}.` : '', note ? `Previous attempt problem: ${note}` : ''].join('\n')),
-  { label: round === 1 ? (n === 1 ? key : `${key}:redo`) : `${key}:round2`, phase: 'QA', model: 'sonnet', schema: QA }),
+  { agentType: 'build-worker', label: round === 1 ? (n === 1 ? key : `${key}:redo`) : `${key}:round2`, phase: 'QA', model: 'sonnet', schema: QA }),
   artifacts[key], key, 'QA')
   let out = await once(1)
   if (out.fail) return { escalate: escalate('QA', out.fail) }
@@ -385,7 +385,7 @@ const verifyExtra = (round, claims) => [
 ].join('\n')
 const verifyOnce = (round, claims) => produceChecked((note, n) => agent(
   qaPrompt('verify', 'verifier', verifyInputs, verifyExtra(round, claims) + (note ? `\nPrevious attempt problem: ${note}` : '')),
-  { label: round === 1 ? (n === 1 ? 'verify' : 'verify:redo') : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY }),
+  { agentType: 'build-worker', label: round === 1 ? (n === 1 ? 'verify' : 'verify:redo') : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY }),
 artifacts.verification, 'verify', 'Verify')
 
 let ver = await verifyOnce(1, '')

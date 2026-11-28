@@ -14,21 +14,18 @@ description: "One status check on a long multi-agent run. It finds stalled or of
 
 Weight: none (a check, no deliverable). Tier 0. Time box: about 3 minutes per check.
 
-Start it with `/loop 10m /run-watch <plan path>`. Completion notices still wake the session.
-The loop is the fallback for agents that go quiet. Never use an interval under 5 minutes.
+Start it with `/loop 10m <tick prompt>` (see "Tick"), not with `/run-watch`. The loop is the fallback for agents that go quiet.
 
-**Limit: the loop cannot catch a stuck main session.** Loop ticks run inside this session.
-They fire only when the session can take a turn. On 2026-11-05 the ticks queued for
-2 h 45 min behind a stuck session (lessons-learned.md, "/loop is not a stall watchdog").
-Tell the user this on the first check. Only a script outside the session can catch it.
+On the first check, tell the user that the loop cannot catch a stuck main session.
+Ticks fire only when this session can take a turn (lessons-learned.md, "/loop is not a stall watchdog").
+Only a script outside the session can catch a stall.
 
 ## Steps
 
 1. **List the work.** Call `ListAgents`. Add running background Bash tasks and workflows.
    Read the plan file (step 6 says how to find it) for the item list and dependencies.
    Each row in the table is one plan item or one agent brief, not one tool call.
-   List EVERY remaining job in the owner's ask, including queued and not-started ones.
-   Never drop a row because it has no agent yet.
+   List every remaining job in the owner's ask, also queued ones and jobs with no agent yet.
 
 2. **Check each agent.** Find its transcript with
    `find ~/.claude/projects -name "agent-<id>.jsonl"`. Read its mtime and its last 20 lines.
@@ -58,10 +55,10 @@ Tell the user this on the first check. Only a script outside the session can cat
      the number with "(est.)".
    - % left = 100 minus % done.
    - ETA = time spent × (% left ÷ % done). Round to 5 minutes. Below 10% done, use the
-     plan's estimate or write "unknown". Never invent a precise number.
+     plan's estimate or write "unknown".
    - Add the time for checks the item still needs (tests, verifier, QA).
 
-5. **Print the report.** Use this exact table. Every cell is plain English (writing-style.md).
+5. **Print the report.** Use this exact table.
 
    | Item | Agent | State | Done | Left | Do or don't, and what it means | ETA |
    |---|---|---|---|---|---|---|
@@ -74,35 +71,34 @@ Tell the user this on the first check. Only a script outside the session can cat
    - **Speed-ups.** One line each, tagged `[done now]` or `[logged to plan §<n>]`.
    - **Changes since the last check**, in at most 3 lines.
 
-6. **Act on speed-ups.** Run a speed-up at once only if ALL of these are true:
+6. **Act on speed-ups.** Run a speed-up at once only if all of these are true:
    - It is reversible.
    - It stays inside the scope the owner approved.
-   - It skips no gate (failing test first, verifier, QA cycle, phase gate).
+   - It skips no gate (verifier, QA cycle, phase gate, or a failing test first on a TDD job).
    - It is not outward-facing (no push to a shared repo, no PR, no message to a person).
    - It does not change a file that another running agent owns.
    Examples that pass: start an independent item on a free worker now. Split one big item
    across two workers on separate files. Narrow a brief that is too wide. Stop a duplicate
    test run.
 
-   Log every other speed-up to the plan:
-   - The plan is the path you got. Else take the highest-version `docs/eng-plan*.md`
-     in the run's repo.
-   - Add a `- [ ]` item to the existing checklist that fits best (same task id or topic).
-     Never open a new section. If the plan has no checklist at all, ask once.
-   - Search the plan first. If the idea is already there, add the new numbers to that item.
-   - Match the plan's item style: a bold title, the measured fact, the idea, the first
-     step, and "filed <YYYY-MM-DD> by run-watch".
-   - Commit the plan edit by itself, per the repo's commit rules.
+   Log every other speed-up to the plan: the path you got, else the highest-version
+   `docs/eng-plan*.md` in the run's repo. Read `logging.md` in this folder first for the format.
 
-7. **Stop the loop when the run ends.** End the loop only when every item is `done`, or the user says stop.
-   An item that waits on the owner keeps the loop alive. The loop then sees the answer and pushes the next step.
-   When the loop ends, print the final table and the open items. Then end the loop (`CronDelete` for a fixed
-   interval, `ScheduleWakeup` with `stop: true` for a self-paced one).
+7. **Stop the loop when the run ends:** every item is `done` and no agent, workflow or background task still runs, nothing changed for 3 ticks in a row, or the user says stop.
+   No updates means delete the cron, also when an item waits on the owner (owner, 2026-11-28).
+   Print the final table and the open items. Then call `CronDelete` (fixed interval) or
+   `ScheduleWakeup` with `stop: true` (self-paced).
+
+## Tick
+
+The loop prompt is short: "Run `bash ~/.claude/skills/run-watch/tick.sh <plan path> <state file>`. Obey the last line."
+- `NO-CHANGE <n>`: print one line, "No change since <time> (<n> quiet ticks)".
+- `CHANGED`: run steps 1 to 7 in full. In step 2, search only the session's `subagents/` folder (the root saved in the state file) before you search all of `~/.claude/projects`.
+- `STOP <reason>`: if the reason is "all items done", first call `ListAgents` and check background tasks and workflows. If any still run, treat it as `CHANGED`.
+  Otherwise print the final table line and the reason. Then call `CronDelete` for this loop's id (`ScheduleWakeup` with `stop: true` when self-paced).
 
 ## Rules
 
-- Trust disk, not words. A file, a commit, or a test result counts as progress.
-- One check makes at most one `AskUserQuestion`. Put every owner question in it.
 - Never change an owner decision recorded in the plan. Raise it in the "Do or don't" cell.
-- A push or a respawn keeps the agent's model tier. A new spawn names a `model` (model-roles.md).
+- A push or a respawn keeps the agent's model tier.
 - Keep it short. A check with no change prints the table and "No change since <time>".

@@ -1,12 +1,14 @@
 #!/bin/bash
 # ABOUTME: Stops leaked Codex process trees: codex app-servers, plugin brokers and orphaned Codex tool servers.
 # ABOUTME: Each Codex job starts tool servers (node_repl, MCP servers) that never exit; they pile up into thousands.
-# ABOUTME: A tree is stopped only if its root is older than MIN_AGE_H hours AND it used no CPU time during IDLE_S seconds.
+# ABOUTME: A tree is stopped only if its root is older than MIN_AGE_H hours AND it used at most BUSY_CS/100 s of CPU in IDLE_S seconds.
 # ABOUTME: Run hourly by ~/Library/LaunchAgents/com.yklin.codex-reaper.plist. Log: ~/.claude/state/codex-reaper.log.
 # ABOUTME: Dry run: DRY_RUN=1 bash codex-reaper.sh (lists the trees, stops nothing).
 set -u
 MIN_AGE_H=${MIN_AGE_H:-6}
 IDLE_S=${IDLE_S:-15}
+# Idle programs wake for ~0.01 s now and then; an 88-process tree almost never shows zero. Real work uses far more.
+BUSY_CS=${BUSY_CS:-100}
 DRY_RUN=${DRY_RUN:-0}
 LOG=${LOG:-$HOME/.claude/state/codex-reaper.log}
 mkdir -p "$(dirname "$LOG")"
@@ -78,7 +80,7 @@ while read -r pid ppid et rest; do
   fi
 done < "$TMP/s1"
 
-# 2. Idle window: a tree that uses any CPU time in this window is busy and is left alone.
+# 2. Idle window: a tree that uses more than BUSY_CS hundredths of a second of CPU in this window is busy and is left alone.
 [ -n "$ROOTS" ] && sleep "$IDLE_S"
 
 stopped=0
@@ -88,9 +90,13 @@ for r in $ROOTS; do
   awk -v p="$r" '$1==p{f=1} END{exit !f}' "$TMP/s2" || continue
   pids=$(tree "$TMP/s2" "$r" | tr '\n' ' ')
   before=$(cpu_sum "$TMP/s1" "$pids"); after=$(cpu_sum "$TMP/s2" "$pids")
-  # A pid new since s1 has no "before" value, so any CPU it used counts as busy.
-  [ "$after" -gt "$before" ] && continue
+  # A pid new since s1 has no "before" value, so all CPU it used counts toward busy.
   n=$(echo $pids | wc -w | tr -d ' ')
+  used=$((after - before))
+  if [ "$used" -gt "$BUSY_CS" ]; then
+    echo "$(date '+%F %T') skip root=$r procs=$n cpu_cs=$used (busy)" >> "$LOG"
+    continue
+  fi
   echo "$(date '+%F %T') root=$r procs=$n dry_run=$DRY_RUN" >> "$LOG"
   [ "$DRY_RUN" = 1 ] && { stopped=$((stopped + n)); continue; }
   # 4. Signal only pids whose start time is unchanged (no pid reuse).

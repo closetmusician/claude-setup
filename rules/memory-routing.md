@@ -12,7 +12,3 @@
 - No duplicate facts across stores — one canonical home per fact.
 - Journal is raw material, not citable — distill to lessons first.
 - `rules/*.md` for hard constraints only — not notes or logs.
-- NEVER load journal.md whole — use `harness recall`.
-
-## Cadence
-Stop-hook: `session-journal.py` (journal) + `synthesize-lessons` (lessons); `journal-index.sh` reindex on-demand; manual `gbrain put`.

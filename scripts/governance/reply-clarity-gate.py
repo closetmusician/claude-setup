@@ -1,4 +1,4 @@
-# ABOUTME: Stop hook that makes the assistant rewrite its worst replies once, and logs a score for every reply.
+# ABOUTME: Stop hook that makes the assistant rewrite its worst replies (at most twice per owner turn), and logs a score for every reply.
 # ABOUTME: Sends two OpenJev requests, turns the answers into a fitted score, and blocks above a fixed limit.
 # ABOUTME: Also blocks a reply that asks the owner to choose but has no Good:, Bad: and Recommend: lines.
 # ABOUTME: Fails open: any error means no block. Numbers live in policy/reply-gate.json. Spec: docs/plans/harness/reply-clarity-guard/reply-gate-spec.md.
@@ -167,30 +167,52 @@ def table_rows(lines, i):
     return rows
 
 
-def structure_ok(text, choice):
-    """Purpose: does a choice reply follow the decision template (rules/writing-style.md section 5c)?
-    Usage: structure_ok(text, policy['choice']) -> bool.
-    Gotchas: needs a recommendation line, a big-picture line, and one markdown table with at least
-    table_min_cols columns and table_min_rows body rows. At least rated_cell_share of the non-label cells
-    must start with a rating word or a number and hold at least cell_min_words words. Fenced code is removed first."""
+def structure_gaps(text, choice):
+    """Purpose: list the parts of the decision template (rules/writing-style.md section 5c) a choice reply misses.
+    Usage: gaps = structure_gaps(text, policy['choice']) -> list of 'recommend', 'big_picture', 'table' or
+    ('ratings', [column names]). An empty list means the structure is fine.
+    Gotchas: a table counts when it has table_min_cols columns, table_min_rows body rows, and at least
+    rated_cell_share of its non-label cells start with a rating word or a number and hold cell_min_words words.
+    'ratings' names the unrated columns of the best near-miss table; 'table' means no table of that size. Fenced code is removed first."""
     lines = CODE_FENCE.sub(' ', text).split('\n')
+    gaps = []
     if not any(starts_with(l, w) for l in lines for w in choice['recommend_words']):
-        return False
+        gaps.append('recommend')
     if not any(starts_with(l, w) for l in lines for w in choice['big_picture_words']):
-        return False
+        gaps.append('big_picture')
     rating = re.compile(r'[*_`\s]*(?:(?:' + '|'.join(re.escape(w) for w in choice['rating_words']) + r')\b|[~<>$]?\d)', re.I)
+    best = None  # (rated share, unrated column names) of the best table that is big enough
     for i, (l, nxt) in enumerate(zip(lines, lines[1:])):
         if '|' not in l or not SEPARATOR.fullmatch(nxt):
             continue
         rows = table_rows(lines, i)
-        width = len(l.strip().strip('|').split('|'))
-        if width < choice['table_min_cols'] or len(rows) < choice['table_min_rows']:
+        head = [c.strip(' *_') for c in l.strip().strip('|').split('|')]
+        if len(head) < choice['table_min_cols'] or len(rows) < choice['table_min_rows']:
             continue
-        body = [c for r in rows for c in r[1:] if c]
-        rated = [c for c in body if rating.match(c) and len(c.split()) >= choice['cell_min_words']]
-        if body and len(rated) >= choice['rated_cell_share'] * len(body):
-            return True
-    return False
+        cells = [(j, c) for r in rows for j, c in enumerate(r) if j and c]
+        bad = [j for j, c in cells if not (rating.match(c) and len(c.split()) >= choice['cell_min_words'])]
+        share = 1 - len(bad) / len(cells) if cells else 0
+        if cells and share >= choice['rated_cell_share']:
+            return gaps
+        if cells and (best is None or share > best[0]):  # a table with no filled cells gets the full template
+            best = (share, [head[j] for j in sorted(set(bad)) if j < len(head)])
+    gaps.append(('ratings', best[1]) if best else 'table')
+    return gaps
+
+
+def structure_ok(text, choice):
+    """Purpose: does a choice reply follow the decision template? Usage: structure_ok(text, policy['choice']) -> bool.
+    Gotchas: True only when structure_gaps() finds nothing missing."""
+    return not structure_gaps(text, choice)
+
+
+def recommend_column(text):
+    """Purpose: does the reply hold a markdown table whose last header cell is a Recommend column?
+    Usage: recommend_column(text) -> bool. A reply with such a table offers options, so it is a choice reply.
+    Gotchas: fenced code is removed first. Needs the separator row under the header, so a pipe in prose does not count."""
+    lines = CODE_FENCE.sub(' ', text).split('\n')
+    return any('|' in l and SEPARATOR.fullmatch(nxt) and l.strip().strip('|').split('|')[-1].strip(' *_').lower().startswith('recommend')
+               for l, nxt in zip(lines, lines[1:]))
 
 
 def score_reply(text, a, b, policy):
@@ -219,12 +241,14 @@ def score_reply(text, a, b, policy):
     tail = text[-ch['tail_chars']:]
     asked = noul(a, 'has_options') >= ch['has_options_min'] and '?' in tail and re.search(ch['tail_regex'], tail, re.I) is not None
     words = re.search(ch['decision_regex'], CODE_FENCE.sub(' ', text), re.I) is not None  # whole reply, no fences, no has_options or '?'
-    detected = asked or words
-    ok = structure_ok(text, ch)
+    table = recommend_column(text)
+    detected = asked or words or table
+    gaps = structure_gaps(text, ch)
+    ok = not gaps
     shallow = ok and noul(a, 'options_implications') < ch['implications_min']
     return {'features': v, 'score': score, 'score_block': score > policy['limit'], 'choice_detected': detected,
-            'choice_trigger': 'ask' if asked else 'decision_words' if words else 'none',
-            'structure_ok': ok, 'shallow': shallow, 'choice_block': detected and (not ok or shallow)}
+            'choice_trigger': 'ask' if asked else 'decision_words' if words else 'recommend_table' if table else 'none',
+            'structure_ok': ok, 'gaps': gaps, 'shallow': shallow, 'choice_block': detected and (not ok or shallow)}
 
 
 def ask_both(text, policy):
@@ -270,7 +294,20 @@ def block_reason(text, r, names, policy):
         if len(text.split()) > policy['message']['word_limit']:
             extra.append('Aim for %d words or fewer; put long detail in a file and link it.' % policy['message']['word_limit'])
         lines += extra or [rule1]
-    if r['choice_block'] and not r['structure_ok']:
+    gaps = r.get('gaps') or []
+    fix = []
+    if r['choice_block'] and gaps and 'table' not in gaps and recommend_column(text):  # a choice table is there: name only what is missing
+        if 'recommend' in gaps:
+            fix.append('add a line that starts "Recommend:" with your pick and why')
+        if 'big_picture' in gaps:
+            fix.append('add a "Big picture:" line on what the choice means overall and what happens if it is wrong')
+        cols = next((g[1] for g in gaps if isinstance(g, tuple)), None)
+        if cols:
+            fix.append('start each cell in the %s column%s with a rating (High, Medium, Low, Yes, No or a number), '
+                       'then its consequence' % (', '.join(cols[:4]), 's' if len(cols) > 1 else ''))
+    if fix:  # no fix named (for example a row wider than its header) falls through to the full template
+        lines.append('Rule 2: your choice table is there. Only ' + '; '.join(fix) + '. Change nothing else.')
+    elif r['choice_block'] and not r['structure_ok']:
         lines.append('Rule 2: this asks the owner to choose. Follow the decision principles in ~/.claude/rules/writing-style.md '
                      'section 5c: recommendation first with reasons; a markdown table with one row per real option, '
                      'one column per dimension that decides this choice (at most 4) and a last Recommend column '
@@ -283,6 +320,19 @@ def block_reason(text, r, names, policy):
     if r['choice_block'] and r['choice_trigger'] == 'decision_words':
         lines.append('List each decision as a choice with options, a recommendation, and the gain and cost of each option.')
     return '\n'.join(lines)
+
+
+def rewrite_round(r, mode, count, max_rewrites):
+    """Purpose: pick this gate's rewrite round for one scored reply: 0 (no block), 1 or 2. Pure, no files.
+    Usage: rewrite_round(score_reply(...), 'block', gate_blocks(sid, turn), policy['choice']['max_rewrites']).
+    Gotchas: count is this gate's own block count in this owner turn, not stop_hook_active, because another Stop hook
+    (doc gate, ste-lint) may have used that flag first (failure 2026-11-27). count None (unreadable) means no block.
+    Round 2 runs for a score block too, so a rewrite that is still unclear goes back once more. At most 2 per turn."""
+    if mode != 'block' or not (r['score_block'] or r['choice_block']) or count is None:
+        return 0
+    if count == 0:
+        return 1
+    return 2 if count == 1 and max_rewrites >= 2 else 0
 
 
 def turns_path(session):
@@ -383,18 +433,12 @@ def run(raw, rec):
         names = [n for n in clarity_names.new_names(clarity_jev.redact(text)[0], known) if '[SECRET]' not in n]
         reason = None
         sid = str(rec.get('session_id'))
-        if mode == 'block' and not active and (r['score_block'] or r['choice_block']):
-            round_no = 1  # first rewrite: shared with the other Stop hooks through stop_hook_active
-        elif mode == 'block' and active and r['choice_block'] and gate_blocks(sid, turn) == 1 \
-                and policy['choice']['max_rewrites'] >= 2:
-            round_no = 2  # one extra rewrite, only for a choice reply that is still missing the table or still shallow
-            r = dict(r, score_block=False)
-        else:
-            round_no = 0
+        count = gate_blocks(sid, turn) if active else 0  # a fresh Stop (flag false) always starts at round 1
+        round_no = rewrite_round(r, mode, count, policy['choice']['max_rewrites'])
         if round_no == 2 and not (claim_round2(sid, turn) and note_block(sid, turn, 2)):
             round_no = 0  # the extra rewrite needs an atomic claim and a saved count first, so it can never repeat
-        elif round_no == 1:
-            note_block(sid, turn, 1)  # best effort: a failed write only means no extra rewrite later
+        elif round_no == 1 and not note_block(sid, turn, 1):
+            round_no = 0  # block only after the count is saved, so a failed write can never allow a third block
         if round_no:
             reason = block_reason(text, r, names, policy)
             rec.update(blocked=True, rewrite_round=round_no,

@@ -49,7 +49,7 @@ Detail that does not fit here lives in `~/.claude/skills/escalation/reference.md
    - **Sender** and their role (field, CS, exec, peer, legal, own team).
    - **Audience**: who is on To and Cc, and who may get it forwarded (a customer?).
    - **Channel**: Teams chat or email. The reply matches the channel. If the pack has no channel line, take it from the inbound ref.
-   - **The message to answer**: the LATEST message from the MOST SENIOR person on the thread. It sets line 1 and the order of points. An earlier ask comes after it.
+   - **The message to answer**: the message that carries the escalation: the complaint, the blame or the ask that needs product. When the boss adds a short ask on top of a forwarded list, answer the boss's ask and the root cause first; most list items then drop (Step 4 triage). A passing question from a senior person does not set line 1. It sets the order of points; an earlier ask comes after it.
    - **Reply moment**: a first reply to a risk flag, an answer to blame or a challenge, a forwarded complaint list, a status, a plan hand-off, or a cover note for an attached analysis. Two moments on one thread get two replies.
    - **Political subtext**: who is being blamed, and what wrong claim is in the thread.
 4. **Owner framing.** Pull these out of Yu-Kuan's ask, if present: the stance, the blame target, how hard to push back, what to admit, a word limit, a folder. Each one beats the matching default in this skill (see the precedence order in Step 5). It sets the stance, not the wording. Restate it in the reply's own words and fit it to the reply moment. A premise the evidence contradicts still gets reported to the owner first (Step 3). Never write around it silently.
@@ -65,7 +65,7 @@ Parallel subagents are allowed. Every spawn names a `model`: `sonnet` for search
 - `search-all.js` means `node ~/.claude/skills/pm-search/scripts/search-all.js`.
 - Inside a table cell, `\|` stands for a plain `|`. Remove the backslash when you run it.
 - Every Atlassian `curl` runs as `bash -c 'source ~/.zshrc 2>/dev/null; curl ...'` so the token loads. `-u ...` means `-u yklin@diligent.com:$ATLASSIAN_API_TOKEN`.
-- `search-all.js` has four traps (`--to` needs `--from`; `--to` covers the whole day; `thread --ref` starts at the anchor; `--group thread` drops snippets). See `reference.md` §4.
+- `search-all.js` has five traps (`--to` needs `--from`; `--to` covers the whole day; `thread --ref` starts at the anchor; `--group thread` drops snippets; `search` prints only the top 5 hits, so read `output_file` for the rest). See `reference.md` §4.
 - Auth check: `curl -sf -o /dev/null -w "%{http_code}" -u ... "https://diligentbrands.atlassian.net/rest/api/3/myself"`.
 
 | Step | What | Command |
@@ -156,7 +156,7 @@ Evidence beats the owner's claim. Code beats an engineer's claim. Say so plainly
 
 **Owner-only. Flag, never decide.** Find these. Put each one in the chat answer as a short question. Leave the safe default in the draft.
 
-**Raised or not raised.** "Leave out" covers only items nobody on the thread raised. If the inbound, the sender or a critic the sender forwards raised it, it is a point. Answer it in its safest true form in the reply, AND flag it. No new date, no fix promise, no quote that blames a person. For an item nobody raised, its default wins: do not write a softer version.
+**Raised or not raised.** "Leave out" covers only items nobody on the thread raised. A raised item is a point, and the Step 4 triage decides its move. When the triage keeps it in the reply, answer it in its safest true form, AND flag it. When the triage drops it, list it in chat. No new date, no fix promise, no quote that blames a person. For an item nobody raised, its default wins: do not write a softer version.
 
 **Headline level only.** A raised point goes in as its outcome, in one or two lines. Leave out the detail under it:
 - internal pipeline state ("merged but not deployed", "in the release branch"): say "live", "coming" or "being fixed";
@@ -177,7 +177,7 @@ Evidence beats the owner's claim. Code beats an engineer's claim. Say so plainly
 | Admit own slowness or a bug as ours | Leave out, unless the owner's ask admits it |
 | Staffing or quality numbers that expose eng | Leave out, unless they size a gap from the row above; then beside the plan, and flagged |
 | How hard to push back on the field or the customer | The owner's ask, if it sets it; else soft (P6) |
-| Push back on a field sender's request for help, or suggest a use-it-now workaround they did not ask for | Leave out. This row does NOT cover a request that breaks a process already agreed, or the owner's own team asking to change a plan the owner set. Those hold the line (Step 4 reply moments "Process redirect" and "Decision gate") |
+| Push back on a field sender's request for help, or suggest a use-it-now workaround they did not ask for | Leave out. Exception: for a customer-facing problem where the full fix is slow, one short workaround the pack supports goes in (a setting, a site selector, a feature to turn on). This row does NOT cover a request that breaks a process already agreed, or the owner's own team asking to change a plan the owner set. Those hold the line (Step 4 reply moments "Process redirect" and "Decision gate") |
 | Two sources give different numbers for one thing, the pack names a data problem in an analysis, or the pack holds a newer bad event (another failure after the fix) | Leave out of the reply; ALWAYS flag it in one line |
 | The reply touches consent, contract, privacy or terms wording | Flag: "bring Legal in before sending?" |
 | The reply names an open ticket | Flag: "who owns <ticket>? name them?" |
@@ -191,9 +191,9 @@ Evidence beats the owner's claim. Code beats an engineer's claim. Say so plainly
 | A legal or contract view with no Legal source | Hedge as "my understanding"; flag it for Legal to confirm |
 | A meeting or review the thread mentions with no date | No date in the reply; flag "do you want a date for <meeting>?" |
 | Offer Yu-Kuan's time, a walkthrough, a meeting or new work | Leave out of the reply; ALWAYS flag it |
-| In a reply to the boss: a "Next steps" block with new team work | Keep it in the draft: outcomes and the boss's own deadline only, no internal meetings (P14). Flag it, with its lines |
+| In a reply to the boss: a "Next steps" block with new team work | Keep it in the draft: at most 3 lines, outcomes and the boss's own deadline only, no internal meetings (P14), no dates the pack does not hold. Flag it, with its lines |
 | A document not yet final (in review) | Name its owner and status; do not ask anyone to share it |
-| Who goes on To and Cc, who to "+" add | Keep the inbound list |
+| Who goes on To and Cc, who to "+" add | Keep the inbound list, plus a "+" add of the owner the next step needs (P2) |
 | A person's role no source confirms | Ask |
 | Which internal facts may reach the field | Internal reply only |
 | A premise the evidence contradicts | Report it; do not write it in |
@@ -217,8 +217,8 @@ Add a `## Stance` block to `claims.md`. Draft nothing until it exists.
 | First reply to a risk flag (a warning that needs action) | Thanks, the mitigations in flight with owners and status, the scope and what it means, "we will keep you posted". No receipts, no defence; the principle as one line at most. |
 | Answer to blame | Line 1 the receipt or the disagreement, then the principle, then numbered reasons with receipts. |
 | Answer to a challenge (someone questions a decision or a design) | The principle first, then a short proof, in chat prose if on Teams. Not a list of safeguards. |
-| Forwarded complaint list | Thanks to the sender and whoever got the feedback, any ask on the field from the owner's framing, then one point per complaint: the fix, its date, what it means for the user, the help article, any "field was told" receipt. Leftover issues go to T2. |
-| Status to the boss | A TLDR with the stance in one or two numbered lines (what we must still fix, what is going well), then each point, then a "Next steps" block (kept, flagged; Step 3). |
+| Forwarded complaint list | Line 1 thanks the sender fused with agreement on their next step (P2), then any ask on the field from the owner's framing, then one point per complaint his team owns, at full depth (100-150 words each): the fix, its date, what it means for the user, the help article, any "field was told" receipt. Leftover issues go to T2. |
+| Status to the boss | A TLDR with the stance in one or two numbered lines (what we must still fix, what is going well), then each point the boss asked about at full depth (80-150 words each; the drop rules cover only pressure, competitors and one-customer detail), then a "Next steps" block (kept, flagged; Step 3). |
 | Plan hand-off | The plan, one line per material with what it is for, then an `Actions:` list. |
 | Cover note for an attached analysis | Thanks for their work, who reviewed it with you, one general hedge ("may change if ..."), "let's discuss?". No finding from the analysis. Do not accept, date or direct their plan. |
 | Process redirect (piecemeal asks against an agreed process) | Line 1 restates the agreed process as a polite ask ("let's please ..."). One line of why (things get lost, the customer suffers). The plain rule ("we are not going to answer <channel> one by one"). Who to go to first, and where answers already live. No item answered in the reply; list them in chat. |
@@ -226,15 +226,26 @@ Add a `## Stance` block to `claims.md`. Draft nothing until it exists.
 | Holding reply (the full answer needs an owner decision, a meeting or more work, and the sender wants an answer now) | Line 1 the status in one phrase (where things stand), plus any pushback on the sender's framing. When the full answer comes, only if a source names the time (else "shortly"), and who sends it. No plan detail yet. Then the full answer goes in a second reply. |
 | Question list (a factual checklist: security, RFP, a customer questionnaire. NOT an exec's or peer's planning questions, which take "Plan hand-off") | One short opener. One numbered line per question, in the sender's order: "yes", "will be in <product>", or "not sure, defer to <team>". Defer only what the pack does not answer. No routing paragraph. |
 | Field feedback forwarded, with the boss on the thread (this row wins over "Status to the boss" when the boss forwarded or is on Cc and the feedback came from the field; Brian addressed alone with a status ask takes "Status to the boss") | Thanks to the sender and team. "A few quick things -". Then 2-4 numbered points: the likely root cause (hedged), our approach (near and long term), and a debug or follow-up ask to named people. |
-| Correcting your own earlier answer (your last message on the thread was wrong) | Line 1 owns the slip in a few words ("I need to correct my note above"), then the right answer. No apology paragraph. Same length as the message it corrects, or shorter. |
+| Correcting your own earlier answer (your last message on the thread was wrong) | Line 1 owns the slip in a few words ("Apologies for speaking too quickly earlier." on a wide or senior thread), then the right answer. No apology paragraph. Then any new facts the correction needs. |
 | Wrong-team escalation (a peer sends us another team's item) | Short. Which items are ours and which are not, with the right team or ticket path. A blunt "please check <source>" line when the error came from the sender's tool or list. No meeting. |
 
-5. **Point list**: number each point the message to answer raises, each option or next step the sender lists, each complaint in a list the sender forwards, and each point in the owner's ask. Every point is answered in the reply or flagged in chat. Never cut one in silence.
-   **Triage each point first, and write the move next to it.** Yu-Kuan answers in full only what his own team owns and the evidence answers. Most other points get one line.
+5. **Point list**: number each point the message to answer raises, each option or next step the sender lists, each complaint in a list the sender forwards, and each point in the owner's ask. Every point is either in the reply or in the chat list. Leaving a point out of the reply is normal: in 28 real replies, Yu-Kuan left out 44% of the points raised and answered only 39%.
+   **Triage each point first, and write the move next to it.** Yu-Kuan answers in full only what his own team owns and the evidence answers. Other points get one line, or no line.
    - **Answer**: the owner's team owns it and the pack answers it. Full depth (size table).
-   - **Route**: another team or person owns it (AI/ML, CS, Security, Sales, Support, the field team itself). One clause: the owner by name, and a polite ask to loop them in or go to them. Never answer it yourself, even when the pack holds a partial answer; put that partial answer in chat.
+   - **Route**: another team or person owns it (AI/ML, CS, Security, Sales, Support, the field team itself). One clause: the owner by name, and a polite ask to loop them in or go to them. In a question list, answer every item the pack answers and route only the rest.
    - **Push back**: the point rests on a vague ask, a wrong premise, old data or a skipped process. One or two lines: say so plainly and ask the sender to be specific or fix the input ("could you be more specific on which <x>?"). Do not answer the vague ask.
-   - **Back**: a colleague on the thread already made the right point. One line that backs them ("Neither was I", "+1 to <name>"), then build on it.
+   - **Back**: a colleague on the thread already answered, or was nagged unfairly. Two to five words that back them, as the first move ("Thanks Brian.", "Neither was I -"). Never restate their point.
+   - **Drop**: no line in the reply; list it in chat. Drop by default:
+     - pressure and threats (a fee cut, an RFP, "they will go elsewhere", "the CIO wants Brian");
+     - competitor comparisons;
+     - meeting and call logistics (invites, "a product person on every call");
+     - a demanded deadline ("today", "by Friday"): give your own hedged target or none, never theirs;
+     - a side ask aimed at another named person, unless it is about your own product;
+     - the sender's history or process claims ("we agreed in August", "we were told it would be fixed");
+     - detail items under a broader ask (one customer's specifics when the boss asked about all customers);
+     - "why is this still happening?": give the fix and what comes next instead.
+   In redirect, wrong-team, cover-note, decision-gate and push-back replies, answer at most the one point your team owns. Every other point is routed, pushed back or dropped. Receipts (P17) and the question-list rule do not apply in these replies.
+   **Length check for long moments.** A status to the boss, a complaint list or a record-setting reply under its size floor is missing depth. Add it per Answer point: the fix, its date, what it means for the user, and the ask to the field.
    When the senior person's latest message is a short note, line 1 answers the person whose message carried the complaint. A reply with more Route and Push back points than Answer points is a short reply: use the quick reply, process redirect or push-back size. A point with a false, unconfirmed or owner-only part keeps its true part. Per point: the answer, the verified facts that support it (with source), and any receipt (for example "the field was told on <date>"). For a critic's list, sort each item: a reason to leave (a complaint) or a wish (goes in the upside, paired with the roadmap item).
 6. **Not asked**: facts that answer no point (competitors, market, a later date, a forwarded side ask). They stay out of the reply. A point from the owner's ask is never "not asked". Offer them in the chat answer if useful.
 7. **Facts not confirmed**: one line each. None of them may appear in the reply as a claim. Cut only that fact, not the point around it. An ask that someone check it is allowed. The owner's own stated guess is not on this list (checklist row 12).
@@ -246,7 +257,7 @@ Add a `## Stance` block to `claims.md`. Draft nothing until it exists.
 1. Read `INDEX.md` in that folder. Pick the 2-3 rows closest to this case: same audience first, then same reply type, then same channel. In test mode, skip the slugs the caller names.
 2. Read those files. Note the opening move, the structure (numbered points, tables, `Actions:`), the close, the hedges and how deep one point goes.
 3. **Copy moves, never facts.** Never copy a name, customer, number, date, product or claim from an example. Every fact comes from this case's evidence.
-4. Length comes from the size table (P1) times the number of **Answer** points. Route, Push back and Back points take one line each. An example of the same reply moment shows the depth per point and the total length: when your draft is more than 1.5 times the closest example's word count, cut to the example's depth.
+4. Length comes from the size table (P1) times the number of **Answer** points. Route, Push back and Back points take one line each. An example with the same reply moment AND the same tier shows the depth per point and the total length: when your draft is more than 1.5 times that example's word count, cut to its depth. Long moments (status to the boss, a complaint list, a record-setting reply, a plan hand-off) keep full depth on every Answer point; they are not short replies.
 
 ## Step 5. Draft
 
@@ -268,14 +279,25 @@ Add a `## Stance` block to `claims.md`. Draft nothing until it exists.
 **Rules, ordered by points lost.**
 
 1. **P18. Argue the principle, not weak spots.** If Step 4 has a principle, it is a paragraph in the reply (or a line inside its one point). Never hand a critic a list of your gaps. Never swap their headline for a counter-headline. Hedge opinions; state design limits flat.
-2. **P2. Open with the answer and the frame.** Line 1 answers the message to answer (Step 1.3) or states the stance. When the team is blamed and the stance is set, line 1 is the disagreement, not a literal yes or no. A "TLDR" to the boss states the stance in one or two numbered lines and touches every problem they asked about; it is not a list of the critic's items. When someone flags a risk or relays a complaint, thank them first; thank the person who did the work (the one who gathered the feedback), not the boss who forwarded it. In every other moment, line 1 is the point itself: no "thanks for the detail", "thanks for your patience" or "thanks for laying this out" opener. Never restate the customer's pressure or the accusation. Never "Short version" or "Here is the plan".
+2. **P2. Line 1 is Yu-Kuan's first move, not a thanks.** Pick the move, then write it as line 1:
+   - **Hand off**: he is about to be away, or someone else should own it: "Adding <name> to help while I'm out -".
+   - **Add the missing owner**: the step needs someone not on the thread: "+ <names> -" and one direct question to them ("did eng know about this?"). This beats "keep the inbound list".
+   - **The next step**: "Thanks, then please ask <name> to <step>".
+   - **Agree with the sender's next step**: "+1, the <demo> is the right next step - could <team> lead it?".
+   - **Verdict on a colleague's draft**: "took a quick look - seem pretty good", then what to check.
+   - **Back plus push back** when a colleague was nagged over a vague ask: "Neither was I - <one line on why> could you be more specific on <x>?".
+   - **The disagreement or the receipt** when the team is blamed.
+   - **The systemic fix already under way**, in a status to the boss about a repeat problem.
+   - **A soft clarify** when a peer misread his earlier note: "<name>, sorry I'm not implying <the misread>". This is a de-escalation, not a push-back.
+   - **The answer itself**, for anything else.
+   A thanks may lead only when it is fused with the move in the same sentence ("Thanks Jeff and Jo, +1 on the fast follow"), or when someone flags a risk to him. A thanks that stands alone as line 1, a sympathy line, or "we hear you" never opens. One exception: when the CEO was caught off guard by outside criticism, line 1 may be thanks plus a short sorry, then the takeaways. A "TLDR" to the boss states the stance in one or two numbered lines and touches every problem they asked about. Never restate the customer's pressure or the accusation. Never "Short version" or "Here is the plan".
 3. **P1. Size by points, not by audience.** See the size table below. Never shrink a point because the To list is wide.
 4. **P8. Nothing firmer than the source.** Status words ("built", "final steps", "live") follow the proof, like dates. Use only dates and date words ("early", "mid", "end of") someone already said. No date at all when a release it needs is not live. Never turn the requester's deadline into our target. Hedge: "targeting", "aim", "maybe". No "I will bring you X by <date>". If the chat answer flags a date as the owner's call, the reply holds no date for it ("we'll confirm timing shortly"). A flag and a commitment never coexist. Never promise work, a date or a pickup on behalf of another person or team unless the evidence shows they agreed to it. A sign-off, approval or review that the evidence shows as pending is written as pending ("to be signed off by <name>"). P8 is not a reason to defer: answer every question the evidence answers, in its own hedge, and defer only the rest, naming the team. State a date as the team's ("we're targeting 12/12"), never as a named colleague's ("the timing <name> shared"). The owner often manages that colleague.
 5. **P3. No concession words, no self-blame** (read with the note above). Cut "fair", "real", "we own it", "that is on me", "ours to fix". Sympathy is one short line at most.
 6. **P14. Cut method, caveats, process.** No "four systems confirm", "two passes", "I pulled the workbook", no critic's tallies. No internal meeting plans. Keep the claim.
 7. **P7. Protect own team.** Never list "what has not moved". Frame a gap as a feature not shipped yet, never as a defect in our code. When the pack shows it, credit the work already built or designed, and say only the ship step was late. Blame history or tooling, not people. No demand on a team member in front of the field.
-8. **P15. Momentum and upside**, where the stance allows (precedence 6). Say what just shipped, with every shipped item the pack lists. Pair each customer wish with its roadmap item. A falling bad number is progress, plus "it will never reach zero, because <reason>" when that is true.
-9. **P9. Hand off, do not volunteer.** No sessions, write-ups or personal follow-ups in the reply. Point to existing sources. A reply that hands a plan or work to others ends with an `Actions:` list: one line per named person, own team's step included. Name the one person who sends the next update. In a boss reply, say "we'll ask <team> to take over <x>" instead of a direct ask to a team not on the thread.
+8. **P15. Momentum and upside**, where the stance allows (precedence 6). Say what just shipped, using the shipped items that answer a point. Pair each customer wish with its roadmap item. A falling bad number is progress, plus "it will never reach zero, because <reason>" when that is true.
+9. **P9. Hand off, do not volunteer.** No sessions, write-ups or personal follow-ups in the reply. Point to existing sources. A plan hand-off that gives work to three or more people ends with an `Actions:` list: one line per named person, own team's step included. Any other reply puts its asks in the text. Name the one person who sends the next update. In a boss reply, say "we'll ask <team> to take over <x>" instead of a direct ask to a team not on the thread.
 
 Then the others:
 
@@ -330,10 +352,10 @@ Run this on your own reply text. Fix each fail, then run it again.
 6. If Step 4 has a principle, it is in the reply, in plain words: a paragraph, one line inside its point, or one line in a first reply to a risk flag (P18). If Step 4 says "none", the reply has no principle paragraph.
 7. Every point on the point list is answered in the reply or flagged in chat; no section answers a point that is not on it. Every claims row marked cut or owner-only has a chat question.
 8. No list of own weak spots and no counter-headline (P18).
-9. Momentum only where the stance allows; every shipped item the pack lists is there (P15).
+9. Momentum only where the stance allows; only shipped items that answer a point (P15).
 10. Size fits the size table: `wc -w`. Under the floor: find the dropped point or the thin one, then fix it. Over: find the extra point.
 11. No "what has not moved", no named team member blamed, no defect framing of own team (P7).
-12. A hand-off ends with an `Actions:` list; one person owns the next update (P9).
+12. A plan hand-off to three or more people ends with an `Actions:` list; one person owns the next update (P9).
 13. A problem that may continue is routed to T2 (P16). Every "field was told" receipt in the pack is in, except in a first reply to a risk flag (P17).
 14. Each ask names one person and ends with "?" (P10).
 15. Links inline; mm/dd/yy; month-only dates as words; names as on To and Cc (P12).
@@ -376,10 +398,10 @@ Drafts use Yu-Kuan's own voice, as seen in their Sent mail. The owner chose this
 
 - First person, with hedged opinion: "I think", "I'd suggest", "My guess is".
 - Long sentences joined by commas are fine. Shorthand is fine: "w/", "&", "e.g.", "e2e", "asap", "~", "<".
-- Sign-off "YL" by default. Use "Yu-Kuan" to the CEO, the CISO, an external customer, or on a formal hand-off to a wide list. No sign-off in Teams chat. Full table: `reference.md` §6.
-- Greeting: one person on To, greet them ("Hi <name>,", "Hey <name>,"). Exactly two on To: greet both ("Hi <name> and <name>,"), or open with the name of the one you answer ("<name>, ..."). Three or more on To, or a group chat, greet the group ("Hi all,", "Hi team,", "Hey everyone,"). A reply that answers one person on a wide thread may open with that person's name instead of a greeting ("Lily, ..."). A quick reply during a live meeting has no greeting. When you add people, the "+ <Name> -" line opens the reply and replaces the greeting. Never greet the most senior person on Cc.
+- Sign-off "YL" by default. Use "Yu-Kuan" in a long status to the CEO, to a board member, to the CISO or Legal, to an external customer, or on a formal hand-off to a wide list. No sign-off in Teams chat, in a mail reply under about 120 words to a colleague or exec, or when the reply ends on a question. "Thanks," or "Thanks all!" may come before "YL"; "Hope that helps," only after a workaround to a board member. Full table: `reference.md` §6.
+- Greeting: greet the one person you answer by first name, even on a wide To list. "Hey <name>," to colleagues he works with (Jeff, Wendy, Brian on a short note); "Hi <name>," to a seller, a customer, a board member or someone senior on a formal reply. "Hi team," when you answer your own team as a group. "Hi all," only for a record-setting reply to a mixed group. No greeting when the first move backs a colleague or pushes back on a hot thread, in a quick reply during a live meeting, in a wrong-team redirect, or when you open on someone's name ("Lily, ..."). When you add people, the "+ <Name> -" line opens the reply and replaces the greeting. Never greet the most senior person on Cc.
 - **Less polish than you think.** Less polish cuts headings and labels, never a point or a fact. Length still comes from the size table and the Step 4 triage. Under ~400 words, or in Teams, or to peers: no headings, no bold section labels, no "TLDR" unless the reply goes to the boss. Write it the way the closest example in `examples/` reads, including its loose sentences and "?" softeners ("See if that buys us some time?").
 - **Push back in plain first-person words.** When the stance is a disagreement, say it: "I disagree with <name>'s characterization", "<team> shouldn't have sold it". Never water it down to "I don't think this is ...". Keep the owner's strongest argument (the one that makes the stance hold), even if it is blunt. Push-back stays push-back: no "thanks for jumping on this", "happy to help", "let me know how I can help" or offer of your time in a push-back or routing reply. The one thanks allowed is to a colleague who backed you or gathered the feedback.
-- **End on a specific ask or next step**, addressed to a named person ("Could <team> take the lead on <next step>?"). Then only "Thanks!" or "Thanks all!". No stock partnership or "looking forward" sentence. A plan or hand-off ends by handing the lead to the sender's team ("Could <team> take the lead on <next step>?"), not by keeping the next update ourselves. An offer to brief the boss, or any offer of your time, never goes in the reply. Ask it in the chat answer as a question. Never end on "we'll keep you all posted".
+- **End on the last point, a soft question ("Does that help?", "let us know?", "I'll let you know when it goes live?"), or a specific ask to a named person** when the next step belongs to someone ("Could <team> take the lead on <next step>?"). Do not add an ask the thread does not need. Then only "Thanks!" or "Thanks all!". No stock partnership or "looking forward" sentence. A plan or hand-off ends by handing the lead to the sender's team ("Could <team> take the lead on <next step>?"), not by keeping the next update ourselves. A routing reply may end with your own one next step ("I'll sync w/ <PM> on how we respond"). An offer to brief the boss, or any offer of your time, never goes in the reply. Ask it in the chat answer as a question. Never end on "we'll keep you all posted".
 - Keep facts exact. The voice never loosens a date, a number or a hedge.
 - If a reply will be forwarded outside Diligent, cut shorthand that a customer would not know ("e2e", "D1P" without a gloss).

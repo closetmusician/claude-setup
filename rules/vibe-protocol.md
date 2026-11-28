@@ -21,7 +21,7 @@ Orchestration: invoke `lead-orchestrator2` (the default). Prompt templates and g
 - **R3 Mock-First Parallelism** — FE mocks API responses conforming to contract; never block on BE.
 - **R4 QA cycles** — 2 documented passes (`full`) / 1 (`light`) before merge.
 - **R5 Phase Gates** — respect `.claude/phase.json`; no code until phase = BUILD.
-- **R6 Auto-Commit** — after every task completion: `git status` → stage explicitly (`git add <paths>` or `git add -u`; NEVER `git add -A` — the safety hook denies it) → commit → push. RED/GREEN micro-commits encouraged.
+- **R6 Auto-Commit** — after every task completion: `git status` → stage explicitly (`git add <paths>` or `git add -u`) → commit → push. RED/GREEN micro-commits only on a TDD job.
 - **R7 Contract-First** — `docs/contracts/<feature>.md` before BUILD; no invented field names.
 - **R8 Per-Task Subagents** — dedicated pairs per T-XXX.
 - **R9/R10** — Coder ≠ QA; QA never edits implementation code (QA test files are QA artifacts, not coder TDD evidence).
@@ -70,8 +70,8 @@ Subagents MUST persist intermediates (notes, partial analyses, digests) to `docs
 
 ## Subagent models per role
 Explore / code-architect / coder / QA = **sonnet**; audit, garry-review, synthesis, final verification = **opus**. Override only on user request.
-Fable reviews and critiques only. It never chairs, implements or runs QA. Every spawn must name a `model`; an omitted one inherits the parent and is denied. Rule + escape hatches: `~/.claude/rules/model-roles.md`.
+Fable limits and spawn rules: `~/.claude/rules/model-roles.md`.
 
 ## Roles, subagent/skill mapping, merge flow → lead-orchestrator2 skill (`~/.claude/skills/lead-orchestrator2/SKILL.md`; it copies these from lead-orchestrator); escalation template → manual §11.
-Debugging: `/investigate` first; `superpowers:systematic-debugging` only if that plugin is enabled.
+Debugging: `/investigate`.
 Output discipline each turn: state Phase, Role, Next Actions, Questions, Artifacts to Update.

@@ -144,3 +144,23 @@ docs/learnings/tokens/data/
 
 # Doc clarity gate live check: a short-lived untracked copy (spec-gate.md REQ-D11)
 docs/plans/harness/doc-clarity-guard/live/
+
+# Runtime state written by Claude Code, plugins and the auth daemon: changes every session
+/.last-governance-state-path
+/daemon-auth-cooldown
+/daemon-auth-status.json
+handoffs/.by-pid/
+/plugins/plugin-directory-cache-v2.json
+/plugins/store/
+/plugins/synced/
+/skills/synced/
+
+# Ad-hoc backup copies of config and rules: git already versions these, and settings
+# backups can carry tokens (see /backup-20*/ above)
+*.bak
+*.bak-*
+*.bak-20*
+/settings.json.*backup*
+
+# Built output inside archived skills
+skills-archive/*/dist/

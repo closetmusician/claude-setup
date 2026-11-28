@@ -69,9 +69,32 @@ CACHE_PY
 # Purpose: run the suite once in a directory, saving combined output to a file.
 # Usage:   rc=$(run_suite <dir> <out_file>)
 # Gotchas: test_env is a command prefix such as "A=1 B=2". Prints only the exit code on stdout.
+#          One python helper holds an exclusive lock on /tmp/full-test-suite.lock while the suite runs, so only
+#          one run holds it machine-wide. It waits with no timeout. It sets FULL_TEST_LOCK_HELD=1 for the suite,
+#          so a nested suite-compare.sh run skips the lock. A signal exit maps to 128+N, as plain bash does.
+#          SIGTERM, SIGINT and SIGHUP to the helper go on to the suite process group. The lock is a flock on an fd
+#          that the suite inherits, so it stays held until every process that kept the fd exits. /usr/bin/lockf
+#          uses the same kind of lock. A child that closes inherited fds (subprocess close_fds) does not hold it.
 run_suite() {
   local rc=0
-  ( cd "$1" && bash -c "$TEST_ENV $SUITE_CMD" ) > "$2" 2>&1 < /dev/null || rc=$?
+  if [[ "${FULL_TEST_LOCK_HELD:-}" = 1 ]]; then
+    ( cd "$1" && bash -c "$TEST_ENV $SUITE_CMD" ) > "$2" 2>&1 < /dev/null || rc=$?
+  else
+    ( cd "$1" && python3 -c '
+import fcntl, os, signal, subprocess, sys
+fd = os.open("/tmp/full-test-suite.lock", os.O_RDWR | os.O_CREAT, 0o666)
+fcntl.flock(fd, fcntl.LOCK_EX)
+env = dict(os.environ, FULL_TEST_LOCK_HELD="1")
+# The suite gets the lock fd and its own process group. A flock lock stays held while any process keeps the fd open,
+# so a test process that outlives bash still holds it.
+p = subprocess.Popen(["bash", "-c", sys.argv[1]], env=env, pass_fds=(fd,), start_new_session=True)
+# A stop signal goes on to the whole suite process group.
+for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(s, lambda n, _f: os.killpg(p.pid, n))
+r = p.wait()
+sys.exit(128 - r if r < 0 else r)
+' "$TEST_ENV $SUITE_CMD" ) > "$2" 2>&1 < /dev/null || rc=$?
+  fi
   echo "$rc"
 }
 

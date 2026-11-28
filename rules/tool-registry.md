@@ -40,9 +40,6 @@ the tool's local draft; finish via path 1 then 2; else stop and report (o365-doc
 | Docs → markdown (PPTX/DOCX/HTML/EPUB…) | `~/Code/PM/.venv/bin/markitdown` (verified 2026-09-20; `~/Code/.venv/bin/markitdown` does NOT exist — that venv has no markitdown, and no `markitdown` is on PATH) | custom zipfile/xml scripts, pandoc |
 | GitHub operations (clone, PRs, issues, CI runs, releases) | `gh` CLI | raw git-over-https URL guessing, scraping github.com, hand-built API curl |
 
-If you're writing custom download logic for a file you intend to parse, you've already made
-an error — return to this table.
-
 ## RTK in scripts (escape hatch)
 The RTK hook rewrites `grep` → `rtk grep` and REFORMATS its output. In any script or
 pipeline, never parse `grep` output — use `rtk proxy grep` (raw passthrough) or perl/jq.

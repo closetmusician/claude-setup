@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ABOUTME: Git pre-push hook. Blocks any push of private ~/.claude history to the PUBLIC repo.
+# ABOUTME: Private history = a commit whose tree holds rules/personal.md, docs/ or handoffs/.
+# ABOUTME: The public snapshot leaves those paths out, so a snapshot push passes.
+# ABOUTME: Enabled by core.hooksPath=.githooks. The full push procedure: scripts/push-harness.sh.
+# ABOUTME: Never bypass it with --no-verify for the public remote.
+
+set -uo pipefail
+
+# Purpose: stop the one push that leaks private content (private main to public origin).
+# Usage: git calls it as `pre-push <remote> <url>` with ref lines on stdin.
+# Gotchas: matches the public URL only (claude-setup, not claude-setup-private). Deletes (zero sha) pass.
+url="${2:-}"
+[[ "$url" =~ github\.com[:/]closetmusician/claude-setup(\.git)?/?$ ]] || exit 0
+
+zero=0000000000000000000000000000000000000000
+private=(rules/personal.md docs handoffs)
+block() {
+  echo "pre-push: BLOCKED. $1 and ${url} is PUBLIC." >&2
+  echo "pre-push: push the secret-free snapshot instead: bash scripts/push-harness.sh" >&2
+  exit 1
+}
+while read -r local_ref local_sha _remote_ref remote_sha; do
+  [[ -z "${local_sha:-}" || "$local_sha" == "$zero" ]] && continue
+  # Tip tree: a private path that is present now.
+  for p in "${private[@]}"; do
+    git cat-file -e "${local_sha}:${p}" 2>/dev/null && block "${local_ref} holds private path '${p}'"
+  done
+  # History: any new commit that added, changed or removed a private path.
+  if [[ -z "${remote_sha:-}" || "$remote_sha" == "$zero" ]]; then range=("$local_sha" --not --remotes)
+  else range=("${remote_sha}..${local_sha}"); fi
+  # Fail closed: an unknown remote sha (not fetched) or any rev-list error blocks the push.
+  hit="$(git rev-list -n1 "${range[@]}" -- "${private[@]}" 2>/dev/null)" \
+    || block "history check failed for ${local_ref} (remote commit not fetched? run git fetch)"
+  [[ -n "$hit" ]] && block "commit ${hit:0:9} in ${local_ref} touches a private path"
+done
+exit 0

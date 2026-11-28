@@ -10,7 +10,7 @@ broken?" IS /investigate). Plain git ops (commit/push/merge/rebase) are NOT skil
 | Review a PR diff / "look at/check this PR" | `pr-review-pr` | garry-review, review |
 | Several PRs / compare competing PRs | `pr-review-pr` with `--compare` (or once per PR) — `multi-pr-review` is a deprecated stub that routes here | multi-pr-review |
 | Post-write code quality ("review what I just wrote") | `garry-review` | pr-review-pr |
-| Lightweight post-edit code simplification | `simplify` (`code-simplifier` plugin) | |
+| Lightweight post-edit code simplification | `simplify` (built-in) | |
 | Structural SAFETY review (SQL/LLM/side-effects, explicit ask) | `review` | pr-review-pr (which calls it as its safety aspect) |
 | Plan review — engineering | `plan-eng-review` (`eng-review` is a deprecated stub → same) | ceo-review |
 | Plan review — CEO/product | `ceo-review` | plan-eng-review |
@@ -49,12 +49,9 @@ GitHub ops = `gh` CLI (see tool-registry).
 
 Plugin skills (different providers, don't disambiguate): codex:* (second opinions — user
 often says "codex review"/"adversarial review" meaning these), episodic-memory:*
-(conversation recall), code-review-graph:* (graph-powered review, needs built graph).
+(conversation recall).
 
 ## Semantic long-tail fallback
 
-The table above is authoritative. `scripts/skill-nudge.sh` covers hot intents
-deterministically via regex. `state/skill-index.db` (gated by `HARNESS_SKILL_SEMANTIC=1`)
-surfaces skills the table doesn't name that the listing budget may have dropped — long-tail
-only. Table and regex always win ties. If `HARNESS_SKILL_SEMANTIC` is unset, the semantic
-path is disabled and the hook returns immediately on any table result.
+The table above is authoritative. `scripts/skill-nudge.sh` (regex) and the semantic index
+(`HARNESS_SKILL_SEMANTIC=1`, long-tail skills only) add hints. The table and regex win ties.

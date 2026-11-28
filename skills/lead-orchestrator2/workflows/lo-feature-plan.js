@@ -52,8 +52,8 @@ const planPrompt = (note) => [
 
 // ---- Map ---------------------------------------------------------------------------------
 phase('Map')
-let plan = await agent(planPrompt(''), { label: 'plan', phase: 'Map', model: 'opus', schema: PLAN })
-if (!plan) plan = await agent(planPrompt('the previous agent returned nothing'), { label: 'plan:retry', phase: 'Map', model: 'opus', schema: PLAN })
+let plan = await agent(planPrompt(''), { agentType: 'build-worker', label: 'plan', phase: 'Map', model: 'opus', schema: PLAN })
+if (!plan) plan = await agent(planPrompt('the previous agent returned nothing'), { agentType: 'build-worker', label: 'plan:retry', phase: 'Map', model: 'opus', schema: PLAN })
 if (!plan) return { status: 'escalate', stage: 'Map', reason: 'the decomposition checker returned nothing twice' }
 const reqs = plan.requirements || []
 if (!reqs.length) return { status: 'escalate', stage: 'Map', reason: `the checker found no requirements in ${A.spec_path}`, path: plan.path }

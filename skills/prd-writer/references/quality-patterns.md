@@ -18,6 +18,8 @@ Patterns from exemplary PRDs. Includes density rules that cut ~30% without losin
 
 ## 1. Executive Summary <a name="executive-summary"></a>
 
+**TL;DR line:** one sentence: gap + mechanism + projected impact. A pitch, not a description.
+
 ~100 words. Four jobs: name the gap, cite precedent, quantify the prize, state the mechanism.
 
 **Anti-pattern:** "We will improve the experience" with no numbers.
@@ -64,7 +66,7 @@ Each P0/P1 requirement area gets numbered acceptance criteria mapping to test ca
 3. [P1] [Polish item — overrides area default]
 ```
 
-**Rules:** Observable system behavior (not user action). Concrete values. Independently falsifiable. Happy path first, then errors, then edge cases.
+**Rules:** Observable system behavior (not user action). Concrete values. Independently falsifiable. Happy path first, then errors, then edge cases, then constraints/permissions.
 
 **Formatting rules (hard enforcement):**
 - **Per-item priority:** Every numbered item starts with `[P0]`, `[P1]`, or `[P2]`. Area header sets the default; items SHOULD override when appropriate — don't blindly inherit.
@@ -73,12 +75,13 @@ Each P0/P1 requirement area gets numbered acceptance criteria mapping to test ca
 
 **Priority judgment (apply per item, not per area):**
 The litmus test: if this item shipped broken or missing, would the feature be unusable or misleading? If yes → P0. Feature works but looks rough → P1. No user-visible degradation → P2.
-- P0: core happy path, data correctness, error states that prevent confusion, graceful degradation
+- P0: core happy path, data correctness, error states that prevent confusion, security / access control, graceful degradation
 - P1: visual polish (colors, icons, animations), hover/preview interactions, disambiguation edge cases, accessibility refinements, specific truncation limits
-- P2: analytics events, performance optimization, cross-mode parity, advanced tooltip behaviors
+- P2: analytics events, performance optimization, cross-mode parity, advanced tooltip behaviors, mobile-specific interactions
 
 **Ratio target:** ~60-70% P0, 25-35% P1, 0-10% P2 within a P0 area. If 100% of items are P0, re-examine.
-**Safety check:** After assigning, verify P0 items alone form a coherent shippable feature — no broken states from skipping P1 items.
+**Safety check:** After assigning, verify P0 items alone form a coherent shippable feature — no broken states from skipping P1 items. If skipping a P1 item breaks the P0 set, promote it back to P0.
+**P2 items:** `[P2]` tag + one-line description, no acceptance criteria.
 
 **Minimum count:** Every P0 requirement area must have ≥2 acceptance criteria. If you can't identify at least 2, the requirement is too vague — split or rewrite it.
 
@@ -108,8 +111,8 @@ Every claim backed by: internal data, analogous product data, user research, or 
 
 **Rule:** UX detail is distributed, not centralized.
 
-### Interaction Flows — Inline with JTBDs
-Flows live inside the JTBD they serve, immediately after relevant requirements. Compact numbered steps:
+### Interaction Flows — §3, grouped by JTBD
+Flows live in §3 UX Flows, grouped by the JTBD they serve. Each flow names the REQ-IDs it satisfies (`→ REQ-001, REQ-002`) and does not re-describe them. Compact numbered steps:
 ```
 1. User [trigger with concrete example]
 2. System [response] — [visual note]
@@ -118,6 +121,9 @@ Flows live inside the JTBD they serve, immediately after relevant requirements. 
 ```
 
 **Rules:** Concrete inputs. Include streaming states. Describe system behavior. End with output format.
+
+### Edge Flows (illustrative)
+1-2 per JTBD when meaningful rules exist: user attempts the action → system checks the constraint → system enforces it → user recovery path. Not exhaustive; eng planning expands them into the full edge-case matrix.
 
 ### ASCII Wireframes
 Include 3-5 per feature PRD for major interaction patterns. Use box-drawing characters (┌ ┐ └ ┘ ─ │ ├ ┤). Wireframes should show layout, key fields, and interaction affordances. Focus on complex multi-panel layouts, forms with many fields, state machines, and multi-step workflows. Not every JTBD needs a wireframe. Place inline with the JTBD they illustrate.
@@ -159,6 +165,7 @@ P0 (MVP) and P1+ tables. Component breakdown. Backend vs. client. Ranges, not po
 
 **Risks:** Operational, technical, strategic — each with mitigation. Table format.
 **Out of Scope:** What you're NOT doing. One line per item with rationale.
+**Legacy Reference** (optional): only when replacing an existing system. Context only; it does not drive requirements.
 
 ---
 
@@ -173,7 +180,7 @@ P0 (MVP) and P1+ tables. Component breakdown. Backend vs. client. Ranges, not po
 
 **Rule:** Sections 1-6 must be written entirely in user-facing language. No exceptions. Implementation detail — libraries, protocols, architecture patterns, data schemas, service internals, algorithms, field mappings — belongs ONLY in §7 Engineering or the TAR. If content cannot be translated to user-facing language or has no direct user/business impact, it does not belong in the PRD.
 
-**The litmus test:** Can a product stakeholder read this sentence and understand why it matters to users? If no — translate to user impact or remove entirely.
+**The litmus test:** Can a product stakeholder read this sentence and understand why it matters to users? If no — translate to user impact or remove entirely. There is no "sparingly OK" exception for §2 acceptance criteria.
 
 ### Anti-Pattern: Implementation Detail in §1-6
 
@@ -202,7 +209,7 @@ P0 (MVP) and P1+ tables. Component breakdown. Backend vs. client. Ranges, not po
 
 ### §2 Acceptance Criteria: User-Observable Only
 
-Acceptance criteria describe what the user sees, not how the system works internally.
+Acceptance criteria describe what the user sees, not how the system works internally. Concrete values (field lengths, timeouts, colors) are fine when the user sees them. Internal values (array indices, token budgets, buffer sizes, data field names) fail the test.
 
 **OK:** "Session expires after 4 hours; user sees 'Please refresh to continue voting' banner with one-click refresh"
 **OK:** "Citation pills are color-coded: gray for documents, purple for web, orange for news"
@@ -224,6 +231,9 @@ Every behavior, flow, or rule has ONE canonical location. All other mentions ref
 
 **Bad:** Describing the same copy-review workflow in REQ-002b, then again in "Interaction Flow: Enhanced Copy," then again in Business Rules.
 **Good:** Full spec in REQ-002b. Interaction flow says `-> See REQ-002b for full behavior.` Business rule says `(per REQ-002b)`.
+
+### Rule: Requirements Fall From the JTBD
+Each requirement exists because the job cannot be done without it. The JTBD gives the "why"; the requirement gives the "what". Do not restate the problem inside each requirement: one sentence of scope, then the behaviors.
 
 ### Rule: Tables Speak for Themselves
 Never follow a table with prose restating its contents.

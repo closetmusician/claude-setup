@@ -200,7 +200,7 @@ async function produceChecked(make, path, name, phaseName) {
   for (let n = 1; n <= 2; n++) {
     const r = await make(note, n)
     if (!r) { note = 'the previous agent returned nothing, so the artifact may be missing'; continue }
-    const c = await agent(checkPrompt(path), { label: `check:${name}${n > 1 ? '-redo' : ''}`, phase: phaseName,
+    const c = await agent(checkPrompt(path), { agentType: 'build-worker', label: `check:${name}${n > 1 ? '-redo' : ''}`, phase: phaseName,
       model: 'haiku', effort: 'low', schema: CHECK })
     if (c && c.validate_exit === 0) return { r }
     note = `artifact check failed for ${path}: ${c ? c.output_tail : 'the check agent returned nothing'}`
@@ -213,24 +213,24 @@ async function produceChecked(make, path, name, phaseName) {
 // Gotchas: one round per call site (N=1); the caller records a failure as a hole and goes on.
 async function fixRound(stage, items) {
   phase('Fix')
-  const c = await agent(coderPrompt(items), { label: `coder:fix-${stage}`, phase: 'Fix', model: 'sonnet', schema: ART })
+  const c = await agent(coderPrompt(items), { agentType: 'build-worker', label: `coder:fix-${stage}`, phase: 'Fix', model: 'sonnet', schema: ART })
   if (!c) return `the coder fix (${stage}) returned nothing`
   if (/^BLOCKED/i.test(String(c.verdict || ''))) return `the coder fix (${stage}) reported ${c.verdict}`
-  const g = await agent(gateFixPrompt(stage), { label: `gate-green:after-fix-${stage}`, phase: 'Fix',
+  const g = await agent(gateFixPrompt(stage), { agentType: 'build-worker', label: `gate-green:after-fix-${stage}`, phase: 'Fix',
     model: 'haiku', effort: 'low', schema: GATE_FIX })
   return fixFailure(g, stage)
 }
 
-const probeAgent = (only, label) => agent(probePrompt(only), { label, phase: 'Suite', model: 'sonnet', schema: PROBE })
+const probeAgent = (only, label) => agent(probePrompt(only), { agentType: 'build-worker', label, phase: 'Suite', model: 'sonnet', schema: PROBE })
 const survivorsOf = (p) => (p && Array.isArray(p.survivors) ? p.survivors.filter(Boolean) : [])
 
 // ---- Step 1: integrated suite and mutation probe (parallel; the probe uses a scratch copy) --
 phase('Suite')
 let [suite, probe] = await parallel([
-  () => agent(suitePrompt(), { label: 'gate-suite', phase: 'Suite', model: 'haiku', effort: 'low', schema: SUITE }),
+  () => agent(suitePrompt(), { agentType: 'build-worker', label: 'gate-suite', phase: 'Suite', model: 'haiku', effort: 'low', schema: SUITE }),
   () => probeAgent('', 'probe'),
 ])
-if (!suite) suite = await agent(suitePrompt(), { label: 'gate-suite:retry', phase: 'Suite', model: 'haiku', effort: 'low', schema: SUITE })
+if (!suite) suite = await agent(suitePrompt(), { agentType: 'build-worker', label: 'gate-suite:retry', phase: 'Suite', model: 'haiku', effort: 'low', schema: SUITE })
 if (!suite) return escalate('Suite', 'the integrated suite gate returned nothing twice')
 if (!probe) probe = await probeAgent('', 'probe:retry')
 if (!probe) holes.push('the mutation probe returned nothing twice: test strength is unchecked')
@@ -244,7 +244,7 @@ for (const t of uncovered) fixes.push(`${t.task_id} stopped at stage ${t.stage |
 if (uncovered.length) {
   phase('Review')
   const rv = await produceChecked((note, n) => agent(reviewPrompt(note),
-    { label: n === 1 ? 'review' : 'review:redo', phase: 'Review', model: 'opus', schema: REVIEW }), artifacts.review, 'review', 'Review')
+    { agentType: 'review-worker', label: n === 1 ? 'review' : 'review:redo', phase: 'Review', model: 'opus', schema: REVIEW }), artifacts.review, 'review', 'Review')
   if (rv.fail) holes.push(`feature review: ${rv.fail}`)
   else if (rv.r.p0 + rv.r.p1 > 0) fixes.push(`Fix every P0 and P1 finding in ${artifacts.review} (p0=${rv.r.p0}, p1=${rv.r.p1}).`)
   if (!rv.fail && rv.r.p2 > 0) open_items.push(`${rv.r.p2} P2 review findings in ${artifacts.review}: add them to docs/backlog.md`)
@@ -254,7 +254,7 @@ if (uncovered.length) {
   const q = await produceChecked((note, n) => agent(qaPrompt('cycle-1', 'qa-tester', inputs,
     [`Cycle-1 for the tasks that stopped early: ${scopeLine}. Run ${A.test_cmd}, write new tests, and try to break the integrated feature.`,
       note ? `Previous attempt problem: ${note}` : ''].join('\n')),
-  { label: n === 1 ? 'c1' : 'c1:redo', phase: 'QA', model: 'sonnet', schema: QA }), artifacts.c1, 'c1', 'QA')
+  { agentType: 'build-worker', label: n === 1 ? 'c1' : 'c1:redo', phase: 'QA', model: 'sonnet', schema: QA }), artifacts.c1, 'c1', 'QA')
   if (q.fail) holes.push(`feature QA cycle-1: ${q.fail}`)
   else if (q.r.verdict === 'FAIL') fixes.push(`Fix every bug listed in ${artifacts.c1}.`)
   else if (q.r.verdict === 'PASS_WITH_CONCERNS') open_items.push(`cycle-1 PASS_WITH_CONCERNS: see ${artifacts.c1}`)
@@ -286,7 +286,7 @@ const verifyExtra = (round, claims) => [
 ].join('\n')
 const verifyOnce = (round, claims) => produceChecked((note, n) => agent(
   qaPrompt('verify', 'verifier', verifyInputs, verifyExtra(round, claims) + (note ? `\nPrevious attempt problem: ${note}` : '')),
-  { label: round === 1 ? (n === 1 ? 'verify' : 'verify:redo') : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY }),
+  { agentType: 'build-worker', label: round === 1 ? (n === 1 ? 'verify' : 'verify:redo') : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY }),
 artifacts.verification, 'verify', 'Verify')
 
 let ver = await verifyOnce(1, '')

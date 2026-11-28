@@ -12,9 +12,21 @@ import { WORKFLOWS, test, report } from './harness.mjs'
 const doc = readFileSync(join(WORKFLOWS, '..', 'SKILL.md'), 'utf8')
 const feature = doc.split('## MODE: feature')[1].split('## MODE: backlog')[0]
 
-await test('1. Feature mode names the three scripts in order: plan, task, close', async () => {
-  const a = feature.indexOf('lo-feature-plan.js'), b = feature.indexOf('lo-feature-task.js'), c = feature.indexOf('lo-feature-close.js')
-  assert.ok(a >= 0 && b > a && c > b, `positions ${a} ${b} ${c}`)
+await test('1. Feature mode names lo-feature-run.js as primary, fallback has plan/task/close', async () => {
+  // Check primary path: lo-feature-run.js is mentioned
+  assert.match(feature, /lo-feature-run\.js/, 'feature section must mention lo-feature-run.js')
+
+  // Check fallback section exists and has the three scripts in order
+  const fallback = feature.split('### Manual fallback')[1] || feature.split('## Manual fallback')[1]
+  assert.ok(fallback, 'feature section must have Manual fallback heading')
+
+  const a = fallback.indexOf('lo-feature-plan.js')
+  const b = fallback.indexOf('lo-feature-task-d.js')
+  assert.ok(a >= 0, 'fallback must name lo-feature-plan.js')
+  assert.ok(b > a, 'fallback must name lo-feature-task-d.js after plan')
+
+  // Close must use close: true (not the TDD script name)
+  assert.match(fallback, /close:\s*true/, 'fallback close must use close: true')
 })
 
 await test('2. The close workflow is mandatory, whatever the task statuses', async () => {
@@ -33,12 +45,11 @@ await test('3. Headless escalate does not end the run before the close workflow'
 const routing = doc.split('### Mode routing')[1].split('### Parameters')[0]
 const audit = doc.split('## MODE: investigate-audit')[1].split('## MODE: live-debug')[0]
 
-await test('4. Routing names the debug-and-fix route: independent diagnoser first, then feature F1-F3', async () => {
+await test('4. Routing names the debug-and-fix route: independent diagnoser first, then feature with lo-feature-run.js', async () => {
   const row = routing.split('\n').find((l) => /debug/i.test(l) && /fix/i.test(l) && /tests?/i.test(l) && l.startsWith('|'))
   assert.ok(row, 'no routing row for a debug + fix with tests ask')
   assert.match(row, /diagnos/i)
-  assert.match(row, /lo-feature-plan\.js/)
-  assert.match(row, /lo-feature-task-d\.js/)
+  assert.match(row, /lo-feature-run\.js/)
   assert.match(doc, /### Debug and fix/)
   const dbg = doc.split('### Debug and fix')[1].split('\n## ')[0]
   assert.match(dbg, /opus/)

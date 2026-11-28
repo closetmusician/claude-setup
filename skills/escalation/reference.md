@@ -75,7 +75,7 @@ Field replies may be forwarded, so write them as if a customer could see them.
 | Field seller or sales leader | Momentum first, unless the team is blamed. Hedged dates. Hands the lead back. Partnership close. May push back on the field's approach (owner decides how hard). | "AE/CSM needs to assume that responsibility."; "I'll leave that in your team's hands to do so?"; "really appreciate everyone's partnership on this" |
 | CSM or CS leader | Asks questions back. Names a customer-side cause. Routes to T2. Offers a workaround. Warm thanks. | "was this escalated earlier?"; "Have they taken our workaround advice to start archiving their books & mtgs?"; "could you let the teams to use the existing T2 escalation process?" |
 | Own team (eng, PMs) | Direct asks with "would you mind". Pointed questions on scope and dates. Tradeoffs and a deadline with slack. | "Please make sure Dan & I know before you end the week?"; "let us know what the competition tradeoffs are"; "As long as we ship it before Dec 30 I think we're good." |
-| Boss or execs (CEO, GM, CFO) | Thanks, sympathy, team-level ownership, a TLDR with the stance in one or two numbered lines, then each point, then next steps. Momentum, hedged dates. To their own GM, Yu-Kuan can be blunt about a third party. | "Thanks for sharing <the feedback>, I'm sorry <sympathy>. Our team owns <the experience>." then "<X> is much better than <period> ago, and there's more to do on <Y>." |
+| Boss or execs (CEO, GM, CFO) | Line 1 is his first move (SKILL.md P2), often the systemic fix; then team-level ownership, a TLDR with the stance in one or two numbered lines, then each point, then next steps. Momentum, hedged dates. To their own GM, Yu-Kuan can be blunt about a third party. | "Thanks for sharing <the feedback>, I'm sorry <sympathy>. Our team owns <the experience>." then "<X> is much better than <period> ago, and there's more to do on <Y>." |
 | Legal or security | Thanks first. Mitigations in flight, each with a named owner and a status. Point to the security doc in flight. Cite Legal's decision; never state your own legal view. Receipts only when blamed. The risk-points reframe only after a second push. | "Per legal's decision above, no extra opt-in is needed since their current terms already cover our doing this"; second push only: "you're now raising not security blockers, but really good risk management points right?" |
 | Peer director (PMM, PM, other BU) | Clarify the record with links and the peer's own words. Plan last, credited to own team. Caution on headlines. An offer to brief the boss is flagged, not written. | "To clarify <the decision>, here are the links."; "I'd back <own team member>'s plan: <steps>."; flagged offer: "if it helps to explain this to <boss>, happy to." |
 
@@ -146,6 +146,7 @@ Every Atlassian call (`-u ...` below means `-u yklin@diligent.com:$ATLASSIAN_API
 - `--to` covers the whole day. Drop hits that come after the inbound message's time by hand.
 - `thread --ref` starts at the anchor message. To get earlier messages, fetch again with an older anchor.
 - `--group thread` drops the snippets. Use plain hits when you need the text.
+- `search` prints only the top 5 hits and counts. The full list is in the digest's `output_file`. Read it with the `hint` command (`jq`).
 
 **As-of-date reads.** The research is dated to the escalation day, not today.
 - Jira: `curl -sf -u ... "https://diligentbrands.atlassian.net/rest/api/3/issue/<KEY>/changelog"`. Rebuild the description and status as of that day.
@@ -191,14 +192,14 @@ Pod to region (Confluence "Site Location Code"): PROD01 Canada, PROD02 US, PROD0
 
 | Case | Greeting | Sign-off |
 |---|---|---|
-| Teams chat | "Hi <sender>," or "Hi team," for a worry raised in a group | None |
+| Teams chat | "Hey <sender>,", "Hi team," for a worry raised in a group, or none for a push-back or redirect | None |
 | Email to the CEO or the CISO | VOICE greeting rule ("Hey <name>," when they alone are on To) | "Yu-Kuan" |
 | Short cover note to a peer (under 100 words) | "Hi <sender>," plus thanks for their work | "YL" |
 | Long point-by-point email | "Hi <sender>," | "Thanks," then "YL" |
-| Formal plan hand-off to a wide list | "Hi all," | "Yu-Kuan" |
-| Any other email | "Hi <sender>," | "Thanks all!" then "YL" on a wide thread; else "YL" |
+| Formal plan hand-off to a wide list | "Hi <lead>," (the person whose team takes the lead) | "Yu-Kuan" |
+| Any other email | "Hi <sender>," or "Hey <sender>," (the person you answer, even on a wide list) | "YL", "Thanks, YL" or "Thanks all! YL"; none under about 120 words |
 
-- One person on To: greet them. Two on To: greet both, or open with the name of the one you answer. Three or more on To, or a group chat: "Hi all," / "Hi team," / "Hey everyone,". Credit their work, not the meeting.
+- Greet the one person you answer, even on a wide To list. "Hi team," for your own team as a group. "Hi all," or "Hey everyone," only for a record-setting reply or an update to a mixed group. Credit their work, not the meeting.
 - When you add people mid-thread, open with a "+ <Name>" line in Teams or email. In email, also add them to Cc.
 - A reply on a hot thread that opens with a receipt has no greeting.
 
@@ -218,7 +219,7 @@ Pod to region (Confluence "Site Location Code"): PROD01 Canada, PROD02 US, PROD0
 | P6 softening vs an owner-only "leave out" | The owner-only default wins: no softened line. |
 | A critic's list as the agenda vs P18 "no list of gaps" | Sort the list: complaints get one point each with the fix; wishes go in the upside with the roadmap item. |
 | A falling bad number: momentum or weak spot? | Momentum, plus "it will never reach zero, because <reason>" when true. |
-| Owner-only "leave out" vs a point the thread raised (round 2) | The raised point stays in, in its safest true form, and is flagged. "Leave out" covers only items nobody raised. A drafter who flags a raised point and also cuts it loses the point. |
+| Owner-only "leave out" vs a point the thread raised (round 2) | The Step 4 triage decides. A raised point the triage keeps stays in, in its safest true form, and is flagged. A raised point the triage drops (pressure, competitors, logistics, side asks, history) goes to the chat list only. |
 | False owner premise vs the point it sits in | Cut only the false part. Write the narrowest version the record proves, with the P17 template. |
 | An unconfirmed fact vs the point around it | Cut the fact, keep the point. Asking a named person to check the fact is allowed. |
 | The owner's own guess vs "facts not confirmed" | The owner's stated guess is stance: hedged ("My guess is", "likely"), flagged, never written as fact. A drafter's own guess is still cut. |
@@ -236,14 +237,14 @@ At `ceo`, check who the reply speaks to. Brian as the addressee and Brian as a b
 
 | Dimension | board (1 case: lead only) | ceo, Brian addressed | ceo, Brian bystander | elt | peers (2 cases: lead only) |
 |---|---|---|---|---|---|
-| Sign-off (the greeting always follows the SKILL.md VOICE greeting rule) | "Hope that helps," then "Yu-Kuan" | "Yu-Kuan" | "YL" | mostly "YL" | Teams: none / mail: "Thanks, YL" |
+| Sign-off (the greeting always follows the SKILL.md VOICE greeting rule) | "Yu-Kuan"; "Hope that helps," first only after a workaround; none in a live-meeting reply | "Yu-Kuan" | "YL" | mostly "YL" | Teams: none / mail: "Thanks, YL" |
 | Length (a ceiling; the reply-type size in SKILL.md wins) | 50-250 words | 350-850 words | 115-820 words | 50-400 words | 50-150 words |
 | Structure | Numbered findings, then workaround steps | TLDR, headings, tables or bullets, "Next steps" | Numbered points, no TLDR | Numbered points or prose | One or two short paragraphs |
 | Evidence | Facts about the person's own case | Shipped fixes with dates, trend numbers | Versions, links, the peer's own words | Receipts only when blamed; else terse | None; routing only |
 | Blame | None; a user-side cause as a soft question | Third party, hedged; own team defended by name | Field habits, cushioned | Flat, by name (a seller, a vendor) | Flat, at the sender's process |
 | Admission | None | Team level, with the plan beside it | Light | Can be personal: a lesson for Yu-Kuan and the team | None |
 | Dates | None | Exact mm/dd; hedges as "?" or "likely" | Shipped dates exact; future hedged | "targeted", "aiming for", quarters | None |
-| Close | A check-in question | Offer to walk through it, or commit to his deadline | Partnership; named asks to the field | @mention routing; "Thanks all!" | Point to the process or ticket |
+| Close | A check-in question, or "I'll let you know when it goes live?" | Offer to walk through it, or commit to his deadline | Partnership; named asks to the field | @mention routing; "Thanks all!" | Point to the process or ticket |
 | Never | Internal names, team blame, roadmap, dates | A "what has not moved" section; blame on own eng; brief-style prose | Volunteered work for the team | A legal view of Product's own | Momentum lists, apologies |
 
 Example moves (paraphrased, not quotes):

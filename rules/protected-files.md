@@ -1,6 +1,6 @@
 # Protected Files
 
-These files are critical infrastructure and MUST NOT be deleted, moved, or emptied. (The git-safety hook hard-blocks rm of the first five by name; the harness docs below are protected by policy — deleting them is a protocol violation even though the hook does not yet block it.)
+Do not delete, move, empty or overwrite these files with empty content: CLAUDE.md and skills route to them every session. The git-safety hook blocks `rm` and `git rm` of CLAUDE.md, vibe-manual.md, vibe-protocol.md, code-style.md and protected-files.md. This rule alone protects the rest.
 Edit in-place only; slimming content is allowed ONLY via the approval flow in
 `~/.claude/docs/plans/harness/maintenance-protocol.md` §1 (show diff, get yes, back up first).
 
@@ -18,10 +18,9 @@ Edit in-place only; slimming content is allowed ONLY via the approval flow in
 - `~/.claude/docs/plans/harness/lessons-learned.md` — append-only lessons log (never truncate)
 
 ## Rules
-1. NEVER `rm`, `git rm`, or overwrite these files with empty content.
-2. When promoting a file from a project repo to `~/.claude/`, update all relative path
+1. When promoting a file from a project repo to `~/.claude/`, update all relative path
    references to absolute `~/.claude/` paths (documented pitfall — see MEMORY.md 2026-03-21).
-3. If a rule or skill references a doc via relative path, verify it exists at that path
+2. If a rule or skill references a doc via relative path, verify it exists at that path
    from `~/.claude/` before proceeding.
-4. Path stability is load-bearing: CLAUDE.md and skills route to these exact paths every
+3. Path stability is load-bearing: CLAUDE.md and skills route to these exact paths every
    session. Renames require updating every referrer in the same change.

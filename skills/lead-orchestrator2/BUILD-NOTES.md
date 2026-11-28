@@ -222,3 +222,5 @@ A probe re-run happens only after a block.
 3. The writers lane and the critic only reach code audits. A session that omits `repo` on a code ask skips them all.
 4. GREEN commits may still edit acceptance tests (pm-login-002-B b45ee4e did, in the ad hoc fix). No gate checks this.
 5. lo-feature-task has no probe. A task that completes gets its probe only at close.
+
+- 2026-11-28 (owner): Removed the two LO2 preflight login-check agents per task to cut Claude use: 2.3% of a week, 316 agents at about 57k start-up tokens each to return {ok:true}. Builds now run on the Claude.ai plan, not AWS Bedrock, and a dead agent still reports kind 'infra'.

@@ -1,7 +1,7 @@
 # ABOUTME: Codex prompt template for spec fix (arm D).
 # ABOUTME: Placeholders: TASK_LABEL, REQ_IDS, REQUIREMENTS, DESIGN, RUN_DIR, GOLDEN_REF.
 # ABOUTME: Fills via bash/perl one-liner substitution. Never edit this file by hand.
-# ABOUTME: Written 2026-11-15. Updated 2026-11-16 for REQ-06 (golden_ref, authority line). Updated 2026-11-23: design-fit check against the system explainer (owner ask after the discover-speed miss).
+# ABOUTME: Written 2026-11-15. Updated 2026-11-16 for REQ-06 (golden_ref, authority line). Updated 2026-11-23: design-fit check against the system explainer (owner ask after the discover-speed miss). Updated 2026-11-27: waste check, always on (owner rule).
 
 You are fixing a spec before coding starts. Work only inside this folder.
 Read {{REQUIREMENTS}} and {{DESIGN}}. The task is {{TASK_LABEL}} (REQ ids: {{REQ_IDS}}, plus any all-task REQs).
@@ -16,6 +16,18 @@ Design-fit check, before you edit. Run it only when the golden reference names t
 - Does any line copy a rule or decision that already lives somewhere else?
 - Does any line break the intent of the system design doc, even if the requirements allow it?
 A finding counts only when it breaks the design doc's stated intent; quote the doc line that it breaks. Write each finding to {{RUN_DIR}}/ambiguities.md as one line that starts "P1: EXPLAINER:", even when it is a definite break and not an ambiguity. Quote the spec line and the design doc line (file and location). It is P1 even when the requirements allow it, because the owner's design doc wins. These lines are an exception to the severity rules and the "Most points are P2" rule below.
+Waste check. Always run it, whatever the golden reference says. Before you edit, test the requirements and the design for wasted or naive work. Where the design leaves the method open, name the efficient method in {{DESIGN}}. Owner rule 2026-11-27: the shared machine stays pegged by wasteful code, so waste is a defect. Flag each of these:
+- A walk or search over a whole folder or repo where a named path list works, for example `grep -r` or `os.walk` over data, run, worktree or cache folders.
+- One subprocess, git call, API call or query per file, path, PR or row where one batched call answers them all.
+- Reading or rewriting a whole file, pack or table to add, change or check one entry.
+- Reading the same data twice in one run, or re-reading overlapping windows in a loop (cost grows with the square of the loop).
+- A cache that keeps only hits, never evicts, or loads a whole tree or history to answer a few lookups.
+- A cache key built from lossy decoded text, so two different inputs share one answer.
+- Work that grows with all saved history or folder size in a step that runs again and again.
+- Setup or tests that copy a large database, folder or file on every run when one copy can be reused.
+- A loop that redoes finished work, or memory that grows without a bound.
+Write each design-level finding to {{RUN_DIR}}/ambiguities.md as one line that starts "P1: WASTE:" when the cost grows with history, folder size or the square of a count, else "P2: WASTE:". Give the cost in numbers and the efficient method.
+
 This build writes no tests. Mark every test-plan or test-file requirement in {{DESIGN}} as "out of scope for this build: no tests". Do not delete it.
 Write every point that stays ambiguous in both files to {{RUN_DIR}}/ambiguities.md, one per line. If there is none, write the single line NONE.
 Start each line with exactly one tag:

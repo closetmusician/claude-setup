@@ -37,6 +37,9 @@
       "Bash(git push)"
     ],
     "deny": [
+      "Artifact",
+      "SendFeedback",
+      "ReportFindings",
       "Read(./secrets/**)",
       "Read(~/.ssh/**)",
       "Read(~/.secrets/**)",
@@ -309,6 +312,15 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/yklin/.claude/scripts/governance/context-meter.sh"
+          }
+        ]
+      },
+      {
         "matcher": "Agent",
         "hooks": [
           {
@@ -437,6 +449,15 @@
             "command": "/Users/yklin/.claude/scripts/codex-broker-stop-hook.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/yklin/.claude/scripts/hooks/bash-output-cap.sh"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -483,18 +504,23 @@
           },
           {
             "type": "command",
-            "command": "/Users/yklin/.claude/scripts/ste-lint.sh",
+            "command": "/Users/yklin/.claude/scripts/governance/skip-if-hidden.sh /Users/yklin/.claude/scripts/ste-lint.sh",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 -I ~/.claude/scripts/governance/reply-clarity-gate.py",
+            "command": "/Users/yklin/.claude/scripts/governance/skip-if-hidden.sh python3 -I ~/.claude/scripts/governance/reply-clarity-gate.py",
             "timeout": 8
           },
           {
             "type": "command",
-            "command": "python3 -I ~/.claude/scripts/governance/doc-clarity-gate.py",
+            "command": "/Users/yklin/.claude/scripts/governance/skip-if-hidden.sh python3 -I ~/.claude/scripts/governance/doc-clarity-gate.py",
             "timeout": 300
+          },
+          {
+            "type": "command",
+            "command": "python3 -I /Users/yklin/.claude/scripts/governance/stop-gates-hidden.py",
+            "timeout": 330
           }
         ]
       }
@@ -566,6 +592,18 @@
           }
         ]
       }
+    ],
+    "MessageDisplay": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I /Users/yklin/.claude/scripts/governance/reply-hide.py",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -574,7 +612,7 @@
   },
   "enabledPlugins": {
     "superpowers@superpowers-marketplace": false,
-    "episodic-memory@superpowers-marketplace": true,
+    "episodic-memory@superpowers-marketplace": false,
     "pr-review-toolkit@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": false,

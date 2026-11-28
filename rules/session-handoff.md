@@ -1,7 +1,14 @@
+---
+# Loads only when a handoff file is touched. scripts/session-start.d/50-handoff.sh does the auto-pickup (cases 2 and 3). Owner yes, 2026-11-28.
+paths:
+  - "**/handoffs/**"
+---
 # Session Handoff Auto-Pickup
 
 A handoff belongs to ONE Claude session, not to a repo. Many sessions can share a repo, so
 never load a handoff just because it sits in the same project folder.
+
+Cases 2 and 3 below run at chat start in `scripts/session-start.d/50-handoff.sh`; case 1 still runs by hand when the owner names a session id.
 
 Files: `~/.claude/handoffs/<project-slug>/<session-id>.md`, written by `/handoff`.
 Pointer: `~/.claude/handoffs/.by-pid/<CLAUDE_PID>` holds the path of the last handoff that

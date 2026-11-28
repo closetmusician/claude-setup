@@ -12,13 +12,19 @@ export const ALLOWED_MODELS = ['haiku', 'sonnet', 'opus']
 
 // Purpose: run one workflow file against a scripted responder and capture what it did.
 // Usage:   const r = await runWorkflow('lo-feature-task.js', {args, respond: (call, calls) => ...})
+//          const r = await runWorkflow('lo-feature-run.js', {args, workflows: {plan: {...}, task: {...}}})
 // Gotchas: `respond` gets {label, kind, model, prompt, opts}; kind = label text before ':'.
 //          A responder that returns undefined stands for a dead agent (the runtime gives null).
-export async function runWorkflow(file, { args, respond }) {
+//          `workflows` mocks child workflow() calls; keys: plan, task, 'task:<id>', close.
+//          Child scripts share the parent's agent counter, logs, phases and budget.
+//          Nested workflow() inside a child throws (one level only).
+export async function runWorkflow(file, { args, respond, workflows }) {
   const src = readFileSync(join(WORKFLOWS, file), 'utf8')
   if (!/^export const meta = \{/m.test(src)) throw new Error(`${file}: no leading export const meta`)
   const body = src.replace(/^export const meta =/m, '__meta.value =').replace(/^export\s+/gm, '')
   const calls = [], logs = [], phases = [], __meta = {}
+  let inChild = false
+
   const agent = async (prompt, opts = {}) => {
     const label = opts.label || '(no label)'
     const call = { label, kind: label.split(':')[0], model: opts.model, prompt, opts }
@@ -26,6 +32,34 @@ export async function runWorkflow(file, { args, respond }) {
     const out = await respond(call, calls)
     return out === undefined ? null : out
   }
+
+  const workflowImpl = async ({ scriptPath }, childArgs) => {
+    if (inChild) throw new Error('nested workflow() calls are not allowed (one level only)')
+    if (!workflows) throw new Error('nested workflow() not stubbed')
+
+    const call = { scriptPath, args: childArgs }
+    calls.push(call)
+
+    // Determine mock handler
+    let handler
+    if (scriptPath.includes('lo-feature-plan.js')) {
+      handler = workflows.plan
+    } else if (scriptPath.includes('lo-feature-task-d.js')) {
+      if (childArgs.close) {
+        handler = workflows.close
+      } else {
+        const taskKey = `task:${childArgs.task_id}`
+        handler = taskKey in workflows ? workflows[taskKey] : workflows.task
+      }
+    } else {
+      throw new Error(`Unknown workflow: ${scriptPath}`)
+    }
+
+    // handler can be a function, a value, or explicitly null
+    if (handler === null || handler === undefined) return null
+    return typeof handler === 'function' ? handler(call, calls) : handler
+  }
+
   const parallel = async (thunks) =>
     Promise.all(thunks.map((t) => Promise.resolve().then(t).catch(() => null)))
   const pipeline = async (items, ...stages) =>
@@ -47,9 +81,8 @@ export async function runWorkflow(file, { args, respond }) {
   const fn = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'args',
     'budget', 'workflow', 'Date', 'Math', '__meta', body)
   const budget = { total: null, spent: () => 0, remaining: () => Infinity }
-  const workflow = async () => { throw new Error('nested workflow() not stubbed') }
   const result = await fn(agent, parallel, pipeline, (t) => phases.push(t), (m) => logs.push(m),
-    args, budget, workflow, FakeDate, FakeMath, __meta)
+    args, budget, workflowImpl, FakeDate, FakeMath, __meta)
   return { result, calls, logs, phases, meta: __meta.value }
 }
 

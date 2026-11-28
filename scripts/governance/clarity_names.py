@@ -1,5 +1,5 @@
 # ABOUTME: Finds made-up names and letter/number references in a reply that the owner may not know.
-# ABOUTME: Port of tuning/gate-fit/cands.py candidates(), plus a filter for names the owner already saw.
+# ABOUTME: Port of tuning/gate-fit/cands.py candidates(), plus filters for names the owner already saw and plain English.
 # ABOUTME: Pure code, no network. Used by reply-clarity-gate.py to word the rewrite message.
 # ABOUTME: Spec: docs/plans/harness/reply-clarity-guard/reply-gate-spec.md REQ-12.
 # ABOUTME: Run with python3 -I; the module has no side effects on import.
@@ -17,6 +17,24 @@ COMMON_CAPS = ('I', 'OK', 'PR', 'PRs', 'AI', 'API', 'URL', 'PDF', 'CSV', 'JSON',
 PRIORITY = {'ref': 3, 'quote': 3, 'pair': 2, 'hyph': 2, 'caps': 1, 'code': 0}
 # Text after a name that explains it: a bracket, a dash, a colon, an equals sign, or "means/is/...".
 EXPLAINED = r"\s*(?:\(|—|–|-\s|:|=|,?\s+(?:means|is|are|which|that is|i\.e\.))"
+# Plain function words. A pair or a letter-number ref built on one of these is ordinary English, not a name.
+FILLER = set('only every about will when once also just still much many very really which whose what some such than then '
+             'there here after before into over under against per both either most more less few each or and to of in on at by'.split())
+
+
+def is_noise(kind, s, stripped):
+    """Purpose: drop candidates that are ordinary English, not names (v6, failure 2026-11-28).
+    Usage: if is_noise(kind, s, code_stripped_text): skip it.
+    Gotchas: a quote needs a real quote mark on both sides, not an apostrophe inside a word ("Haiku's ... file's").
+    A pair must appear twice with only spaces between its words, so pairs split by a colon, pipe or line break drop."""
+    if kind == 'quote':
+        return re.search(r"(?<!\w)[\"“']" + re.escape(s) + r"[\"”'](?!\w)", stripped) is None
+    if kind == 'pair':  # exactly two words; a word may hold a hyphen, as in "per-requirement scoring"
+        a, b = s.lower().split(' ', 1)
+        return a in FILLER or b in FILLER or len(re.findall(r"\b%s +%s\b" % (re.escape(a), re.escape(b)), stripped, re.I)) < 2
+    if kind == 'ref':  # "or-3" from "2-or-3"
+        return re.split(r'[\s-]+', s.lower())[0] in FILLER
+    return False
 
 
 def strip_code(t):
@@ -60,7 +78,7 @@ def new_names(text, known):
         if kind == 'pair' and n < 2:
             continue
         low = s.lower()
-        if low in known:
+        if low in known or is_noise(kind, s, stripped):
             continue
         hits = list(re.finditer(re.escape(s) + EXPLAINED, stripped, re.I))
         if hits:

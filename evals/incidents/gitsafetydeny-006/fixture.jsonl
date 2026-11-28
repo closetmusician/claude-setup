@@ -1,0 +1,1 @@
+{"ts": "2026-11-15T06:07:17.873Z", "schema": 1, "session_id": "61ea72d6-3b06-401f-8071-f335f63909db", "event_type": "incident", "source": "git-safety-hook.sh", "project": "product-ai-tools", "payload": {"class": "git_safety_deny", "guard": "git-safety-hook"}, "outcome": "denied"}

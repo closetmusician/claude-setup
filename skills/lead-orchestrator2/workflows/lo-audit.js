@@ -78,7 +78,7 @@ const lanePrompt = (l, note) => [
   `- **Lane task:** ${l.prompt}`,
   '## Constraints',
   '- Self-contained: everything you need is above. Do not search memory.',
-  `- Write FULL output to ${laneFile(l)}. Every claim carries its primary source (file:line, URL, or command).`,
+  `- Write the full output to ${laneFile(l)}. Every claim carries its primary source (file:line, URL, or command).`,
   '- Anything you could not verify from a primary source = mark UNVERIFIED. Never fabricate a number, quote, or status.',
   '- No implementation edits. Never git stash, reset or restore files.',
   '- Structured output: out_file (the path you wrote), a short summary, and the claim count.',
@@ -110,10 +110,10 @@ const deadLane = (r) => !r || !String(r.out_file || '').trim()
 phase('Lanes')
 const laneResults = await pipeline(lanes, async (l) => {
   const tier = l.model || 'sonnet'
-  let r = await agent(lanePrompt(l, ''), { label: `lane:${l.id}`, phase: 'Lanes', model: tier, schema: LANE })
+  let r = await agent(lanePrompt(l, ''), { agentType: 'build-worker', label: `lane:${l.id}`, phase: 'Lanes', model: tier, schema: LANE })
   if (deadLane(r)) {
     r = await agent(lanePrompt(l, 'the previous worker for this lane returned nothing'),
-      { label: `lane:${l.id}:retry`, phase: 'Lanes', model: tier, schema: LANE })
+      { agentType: 'build-worker', label: `lane:${l.id}:retry`, phase: 'Lanes', model: tier, schema: LANE })
   }
   return deadLane(r) ? null : r
 })
@@ -134,8 +134,8 @@ const synthPrompt = (note) => [
   CODE ? [TEST_RULES, DIRECTION_RULE].join('\n') : '',
   note || '',
 ].join('\n')
-let synth = await agent(synthPrompt(''), { label: 'synth', phase: 'Synthesize', model: 'opus', schema: SYNTH })
-if (!synth) synth = await agent(synthPrompt('RETRY: the previous synthesizer returned nothing.'), { label: 'synth:retry', phase: 'Synthesize', model: 'opus', schema: SYNTH })
+let synth = await agent(synthPrompt(''), { agentType: 'build-worker', label: 'synth', phase: 'Synthesize', model: 'opus', schema: SYNTH })
+if (!synth) synth = await agent(synthPrompt('RETRY: the previous synthesizer returned nothing.'), { agentType: 'build-worker', label: 'synth:retry', phase: 'Synthesize', model: 'opus', schema: SYNTH })
 if (!synth) return { status: 'escalate', stage: 'Synthesize', reason: 'the synthesizer returned nothing twice', holes, counts, open_items }
 
 // ---- Coverage critic (code audits): list uncovered code paths; at most one gap loop ---------
@@ -151,7 +151,7 @@ if (CODE) {
     'Judge coverage only, not the findings. One line per uncovered path: entry -> exit (file:line): why it can matter.',
     `Write the list to ${criticFile}. Return uncovered (the lines, most important first) and the path.`,
   ].join('\n')
-  const critic = await agent(criticPrompt, { label: 'critic', phase: 'Coverage', model: 'opus', schema: CRITIC })
+  const critic = await agent(criticPrompt, { agentType: 'build-worker', label: 'critic', phase: 'Coverage', model: 'opus', schema: CRITIC })
   const uncovered = critic && Array.isArray(critic.uncovered) ? critic.uncovered.filter(Boolean) : []
   if (!critic) open_items.push('the completeness critic returned nothing: coverage is unchecked')
   if (uncovered.length > MAX_GAPS) open_items.push(`uncovered paths past the ${MAX_GAPS}-lane cap: ${uncovered.slice(MAX_GAPS).join('; ')}`)
@@ -159,13 +159,13 @@ if (CODE) {
     prompt: `GAP LANE. The completeness critic found this code path uncovered: ${u}. Trace it end to end and report every defect on it.` }))
   if (gaps.length) {
     const gapResults = await pipeline(gaps, (g) =>
-      agent(lanePrompt(g, ''), { label: `gap:${g.id}`, phase: 'Coverage', model: 'sonnet', schema: LANE }))
+      agent(lanePrompt(g, ''), { agentType: 'build-worker', label: `gap:${g.id}`, phase: 'Coverage', model: 'sonnet', schema: LANE }))
     const liveGaps = gaps.filter((g, i) => !deadLane(gapResults[i]))
     gaps.filter((g, i) => deadLane(gapResults[i])).forEach((g) => holes.push(g.id))
     live.push(...liveGaps)
     if (liveGaps.length) {
       const merged = await agent(synthPrompt(`GAP MERGE. Add the findings of ${liveGaps.map(laneFile).join(', ')} to ${A.deliverable_path}. Change nothing else.`),
-        { label: 'synth:gaps', phase: 'Synthesize', model: 'opus', schema: SYNTH })
+        { agentType: 'build-worker', label: 'synth:gaps', phase: 'Synthesize', model: 'opus', schema: SYNTH })
       if (!merged) open_items.push(`the gap merge returned nothing: ${liveGaps.map(laneFile).join(', ')} are not in the deliverable`)
     }
   }
@@ -198,7 +198,7 @@ const verifyPrompt = (round, claims) => [
   round === 2 ? `ROUND 2 of 2 (final). Re-verify ONLY these fixed claims: ${claims}. Append a ## Round 2 section.` : '',
 ].join('\n')
 const verifyRound = (round, claims) => agent(verifyPrompt(round, claims),
-  { label: round === 1 ? 'verify' : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY })
+  { agentType: 'build-worker', label: round === 1 ? 'verify' : 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY })
 
 // Purpose: repro/mutation probe for code audits: are the repro tests real, and do they track the cause?
 // Usage:   const p = await probeRound(1)  ->  {checked, bad_tests, survivors, path} or null
@@ -218,7 +218,7 @@ const probePrompt = (round) => [
   `3. Delete the scratch dir. Write the full table to ${probeFile}. Return checked (tests probed), bad_tests, survivors, path.`,
 ].join('\n')
 const probeRound = (round) => agent(probePrompt(round),
-  { label: round === 1 ? 'probe' : 'probe:round2', phase: 'Verify', model: 'sonnet', schema: PROBE })
+  { agentType: 'build-worker', label: round === 1 ? 'probe' : 'probe:round2', phase: 'Verify', model: 'sonnet', schema: PROBE })
 
 const listOf = (x) => (Array.isArray(x) ? x.filter(Boolean) : [])
 const probeItems = (p) => (p ? [...listOf(p.bad_tests), ...listOf(p.survivors)] : [])
@@ -242,7 +242,7 @@ if (!ver) return { status: 'escalate', stage: 'Verify', reason: 'the verifier re
 if (isBlocking(ver, probe)) {
   const list = blockList(ver, probe).join('; ') || `${ver.contradicted} CONTRADICTED claims`
   const fixed = await agent(synthPrompt(`FIX ROUND. The verifier${CODE ? ' and the repro probe' : ''} marked these BLOCKING (${verification}${CODE ? `, ${probeFile}` : ''}): ${list}. Correct or tag them in ${A.deliverable_path}${CODE ? ` and fix the named repro tests in ${A.test_dir}/` : ''}; change nothing else.`),
-    { label: 'synth:fix', phase: 'Synthesize', model: 'opus', schema: SYNTH })
+    { agentType: 'build-worker', label: 'synth:fix', phase: 'Synthesize', model: 'opus', schema: SYNTH })
   if (!fixed) return { status: 'escalate', stage: 'Verify', reason: 'the synthesizer fix returned nothing', holes, counts, open_items, unverified_claims, last: ver }
   ;[ver, probe] = await verifyStage(2, list, probeItems(probe).length > 0)
   if (!ver) return { status: 'escalate', stage: 'Verify', reason: 'the round-2 verifier returned nothing', holes, counts, open_items, unverified_claims }

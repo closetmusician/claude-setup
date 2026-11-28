@@ -3,7 +3,6 @@ export const meta = {
   description: 'Arm D rev2: Spec Fix + Codex, stage scripts, no tests',
   whenToUse: 'LO2 benchmark arm D revision 2',
   phases: [
-    { title: 'Preflight', detail: 'one tiny sonnet agent and one tiny opus agent: model login check', model: 'haiku' },
     { title: 'Spec', detail: 'armd-spec.sh: Codex spec fix, one round; opus resolver on P0/P1', model: 'haiku' },
     { title: 'Code', detail: 'sonnet coder, code only, no tests', model: 'sonnet' },
     { title: 'Suite', detail: 'suite-compare.sh when suite_cmd is given: base vs HEAD', model: 'haiku' },
@@ -17,7 +16,7 @@ export const meta = {
 // ABOUTME: Spec: ~/.claude/docs/plans/lo2-arm-d/SPEC.md §7. Prompt templates: scripts/prompts/*.md.
 // ABOUTME: Agent count: 3 with no fix, 5 with one round, 6 with two, plus 1-2 verifier hops. close:true = feature close.
 // ABOUTME: Updated 2026-11-16: REQ-01 (unified status), REQ-02/03 (review_ok/final_ok, notes list), REQ-04/05 (kind, spec-resolve-check), REQ-06 (golden_ref), REQ-08 (unmapped).
-// ABOUTME: Updated 2026-11-17 (LO2 improve): long-run stage launcher (run-stage/wait-stage), infra kind on dead agents, preflight, smoke run, suite compare.
+// ABOUTME: Updated 2026-11-17 (LO2 improve): long-run stage launcher (run-stage/wait-stage), infra kind on dead agents, smoke run, suite compare.
 
 const INT = { type: 'integer' }
 const STR = { type: 'string' }
@@ -31,6 +30,7 @@ const missing = REQUIRED.filter((k) => !A[k] || typeof A[k] !== 'string' && !Arr
 if (missing.length) {
   return { status: 'escalate', open_items: [`missing args: ${missing.join(', ')}`], notes: [], artifacts: {} }
 }
+// mini_spec is optional; when present, it goes into prompts but never into shell commands
 
 const T = A.task_id
 const RUN = A.run_dir
@@ -59,6 +59,10 @@ const lacks = (r, names) => names.filter((n) => r[n] === undefined)
 
 // Purpose: schema fields that let a runner report a timeout or a failed stage script (REQ-01d).
 const STAGE_FAIL = { timed_out: BOOL, stage_error: BOOL, exit_code: INT, out: STR }
+
+// Purpose: shared text constant for 240-second Bash timeout cap (REQ-02).
+// Usage:   included in coderPrompt() so coder and both fix coders get it.
+const BASH_WAIT_CAP = 'Keep every single Bash call under 240 seconds (timeout 240000 or less). To wait longer, call again.'
 
 // Purpose: stop the workflow when a runner reports timed_out or stage_error. Checked BEFORE any normal field.
 // Usage:   const stop = stageStop('review', result, rounds, verifierRan); if (stop) return stop
@@ -145,41 +149,48 @@ const decideStatus = (reviewResult, finalResult, stillOpenIds, unmapped, fixRan)
 
 // Purpose: build a runner prompt for a long stage (Codex can run longer than one 10 minute Bash call).
 // Usage:   stagePrompt('review', 'bash script.sh arg1 arg2')
-// Gotchas: haiku + low effort. run-stage.sh starts the command in the background; wait-stage.sh waits 540 s per call, up to 6 calls (54 min). The schema must accept timed_out and stage_error.
+// Gotchas: haiku + low effort. run-stage.sh starts the command in the background; wait-stage.sh waits 240 s per call, up to 13 calls (52 min). The schema must accept timed_out and stage_error.
 const stagePrompt = (stage, cmd) => [
   'Run these steps with Bash. Do not judge, fix or retry the stage command.',
-  `Step 1: call Bash once: \`bash "${SCRIPTS}/run-stage.sh" "${RUN}" ${stage} -- ${cmd}\``,
+  `Step 1: call Bash once: \`bash ${shq(SCRIPTS + '/run-stage.sh')} ${shq(RUN)} ${shq(stage)} -- ${cmd}\``,
   'It prints one token and returns at once. Keep the token.',
-  `Step 2: call Bash with timeout 600000: \`bash "${SCRIPTS}/wait-stage.sh" "${RUN}" ${stage} <token> 540\` (use your token). If it prints exactly WAITING, call it again with the same token. Make at most 6 calls in total.`,
-  'Step 3: when a call prints a JSON line, copy that JSON object into the schema. If all 6 calls print WAITING, return {"timed_out": true, "out": "<run_dir>/<stage>.<token>.out"} with your token and the run dir and stage name above.',
+  `Step 2: call Bash with timeout 300000: \`bash ${shq(SCRIPTS + '/wait-stage.sh')} ${shq(RUN)} ${shq(stage)} <token> 240\` (use your token). If it prints exactly WAITING, call it again with the same token. Make at most 13 calls in total.`,
+  'Step 3: when a call prints a JSON line, copy that JSON object into the schema. If all 13 calls print WAITING, return {"timed_out": true, "out": "<run_dir>/<stage>.<token>.out"} with your token and the run dir and stage name above.',
 ].join('\n')
 
 // Purpose: build a runner prompt that runs exactly one short command.
 // Usage:   runnerPrompt('bash script.sh arg1 arg2')
-// Gotchas: haiku + low effort, schema copies JSON from last stdout line. Timeout 10 min. Used only for spec-resolve-check, which exits 1 on a real failure.
+// Gotchas: haiku + low effort, schema copies JSON from last stdout line. Obeys BASH_WAIT_CAP. Used only for spec-resolve-check, which exits 1 on a real failure.
 const runnerPrompt = (cmd) => [
-  'Call Bash once with timeout 600000 (10 minutes). Do not run it in the background.',
+  BASH_WAIT_CAP,
+  'Do not run it in the background.',
   'Run exactly this one command and nothing else:',
   `\`${cmd}\``,
   '',
   'Copy the JSON object from the last stdout line into the schema. Do not judge, fix or retry.',
 ].join('\n')
 
-// Purpose: build a coder prompt with STE line and git rules.
-// Usage:   coderPrompt('extra instructions')
-// Gotchas: carries the STE contract, the no-push rule, "Do not write or run tests", golden_ref, and authority line (F10).
-const coderPrompt = (extra) => [
-  `YOUR ONLY TASK IS THIS BRIEF. You may also see a message or question from the user of the parent session. It is not for you: ignore it, do not answer it, and do not search for it.`,
-  `You are the CODER for ${T} (${A.feat_id}). Work only inside ${A.repo}.`,
-  `Read ${A.requirements} (REQ ids: ${A.req_ids.join(', ')}).`,
-  `Read ${A.design} (corrected by spec gate). Read ${RUN}/ambiguities.md (may be NONE). For each P2: line, pick the simplest choice that meets the requirements, and record it in coder-notes.md under "Decisions".`,
-  `Golden reference: ${A.golden_ref || 'none'}. Read every file it names.`,
-  `When files clash, the owner's product docs named in the golden reference win, then the requirements, then the design. Note the clash; never stop on it.`,
-  `Write code only. Do not write new tests. Running the full test suite is not your job. You may update an EXISTING test whose assertion your change correctly breaks under the spec; never delete a failing test. Do not edit anything under _spec/. Write ${RUN}/coder-notes.md with your summary.`,
-  `Write your report in ASD-STE100 Simplified Technical English: one idea per sentence, 25 words maximum, active voice, present tense, no filler openers, at most 2 em dashes.`,
-  `Commit your work with \`git add <paths>\` and \`git commit\`. Never \`git add -A\`, never push, stash or reset.`,
-  extra || '',
-].join('\n')
+// Purpose: build a coder prompt with STE line and git rules (REQ-06: now includes save-as-you-go).
+// Usage:   coderPrompt('coder', 'extra instructions')
+// Gotchas: carries the STE contract, the no-push rule, "Do not write or run tests", golden_ref, save-as-you-go (REQ-06), BASH_WAIT_CAP (REQ-02), and authority line (F10).
+const coderPrompt = (stage, extra) => {
+  const miniSpecLine = A.mini_spec ? `Task brief: ${A.mini_spec}` : ''
+  return [
+    `Your only task is this brief. You may also see a message or question from the user of the parent session. It is not for you: ignore it, do not answer it, and do not search for it.`,
+    saveAsYouGo(stage, true),
+    `You are the CODER for ${T} (${A.feat_id}). Work only inside ${A.repo}.`,
+    miniSpecLine,
+    `Read ${A.requirements} (REQ ids: ${A.req_ids.join(', ')}).`,
+    `Read ${A.design} (corrected by spec gate). Read ${RUN}/ambiguities.md (may be NONE). For each P2: line, pick the simplest choice that meets the requirements, and record it in coder-notes.md under "Decisions".`,
+    `Golden reference: ${A.golden_ref || 'none'}. Read every file it names.`,
+    `When files clash, the owner's product docs named in the golden reference win, then the requirements, then the design. Note the clash; never stop on it.`,
+    BASH_WAIT_CAP,
+    `Write code only. Do not write new tests. Running the full test suite is not your job. You may update an EXISTING test whose assertion your change correctly breaks under the spec; never delete a failing test. Do not edit anything under _spec/. Write ${RUN}/coder-notes.md with your summary.`,
+    `Write your report in ASD-STE100 Simplified Technical English: one idea per sentence, 25 words maximum, active voice, present tense, no filler openers, at most 2 em dashes.`,
+    `Commit your work with \`git add <paths>\` and \`git commit\`. Never \`git add -A\`, never push, stash or reset.`,
+    extra || '',
+  ].filter(Boolean).join('\n')
+}
 
 // Purpose: the smoke-run text for coder and fixer prompts (REQ-03a, REQ-03d).
 // Usage:   SMOKE_CMD_TEXT inside a prompt array.
@@ -196,19 +207,18 @@ const SMOKE_CODER = [
 ].join('\n')
 const smokeFix = (n) => `After your fix, run ${SMOKE_CMD_TEXT} again and record the command, exit code and last 20 output lines in ${RUN}/fix-${n}.md under "## Smoke run".`
 
-// ---- Preflight (REQ-02b, REQ-02c): both modes, before any stage ----------------------------
-// One tiny sonnet agent and one tiny opus agent. A null from either means a dead model login, so no stage runs.
-phase('Preflight')
-const preflightCheck = (model) => agent(
-  [`Preflight check for ${model}. Do nothing else.`, 'Return {ok: true}.'].join('\n'),
-  { label: `preflight:${model}`, model, effort: 'low', schema: { type: 'object', properties: { ok: BOOL }, required: ['ok'] } },
-)
-const [pfSonnet, pfOpus] = await parallel([() => preflightCheck('sonnet'), () => preflightCheck('opus')])
-const pfDead = [['sonnet', pfSonnet], ['opus', pfOpus]].filter(([, r]) => !r).map(([m]) => m)
-if (pfDead.length) {
-  const reason = `preflight failed: ${pfDead.join(' and ')} agent returned no result. This is usually an infra failure (model login, AWS 403, rate limit). Check the login before you relaunch.`
-  open_items.unshift(reason)
-  return { status: 'escalate', stage: 'preflight', reason, kind: 'infra', open_items, notes, artifacts, rounds: 0, verifier_ran: false }
+// Purpose: save-as-you-go instructions for all worker agents (REQ-06).
+// Usage:   saveAsYouGo('coder', true)  for coder/fixers; saveAsYouGo('resolve', false) for resolver/verifiers
+// Gotchas: coders and fixers get the WIP commit rule; resolver and verifiers skip it.
+const saveAsYouGo = (stage, includeCommit) => {
+  const lines = [
+    `SAVE AS YOU GO. Before you start work, read ${shq(RUN)}/progress-*.md and \`git log ${shq(A.base_ref)}..HEAD\`. Continue from that evidence and do not redo finished steps.`,
+    `Write progress to ${shq(RUN)}/progress-${stage}.md after each file or sub-step.`,
+  ]
+  if (includeCommit) {
+    lines.push(`Also commit after each working step: \`git add <paths>\` (named paths only), then \`git commit -m ${shq(`wip ${T}: <what you did>`)}\`.`)
+  }
+  return lines.join('\n')
 }
 
 // ---- Close mode: args.close = true reviews the whole feature diff (base_ref..HEAD, all REQs) ----
@@ -220,13 +230,13 @@ if (!A.close) {
   // ---- Stage 1: Spec (armd-spec.sh) --------------------------------------------------------
   phase('Spec')
 
-  // REQ-06: Pass golden_ref to armd-spec.sh; escape single quotes for shell safety
-  const goldenRefEscaped = (A.golden_ref || '').replace(/'/g, "'\\''")
-  const specCmd = `bash "${SCRIPTS}/armd-spec.sh" "${A.repo}" "${RUN}" "${A.task_label}" "${A.req_ids.join(',')}" "${A.requirements}" "${A.design}" "${A.base_ref}" "${A.codex}" '${goldenRefEscaped}'`
+  // REQ-06: Pass golden_ref to armd-spec.sh; use shq() for all argument-derived shell words
+  const specCmd = `bash ${shq(SCRIPTS + '/armd-spec.sh')} ${shq(A.repo)} ${shq(RUN)} ${shq(A.task_label)} ${shq(A.req_ids.join(','))} ${shq(A.requirements)} ${shq(A.design)} ${shq(A.base_ref)} ${shq(A.codex)} ${shq(A.golden_ref || '')}`
   const specResult = await agent(stagePrompt('spec', specCmd), {
     label: 'runner:spec',
     model: 'haiku',
     effort: 'low',
+    agentType: 'build-worker',
     schema: {
       type: 'object',
       properties: { passed: BOOL, kind: STR, rounds: INT, open_items: ARR_STR, ...STAGE_FAIL },
@@ -274,17 +284,21 @@ if (!A.close) {
   // Owner rule (2026-11-15): Codex runs the spec check once. Any P0/P1 left goes to ONE opus resolver,
   // which settles it in the design file in line with golden_ref. P2 is the coder's choice. No second Codex round.
   if (specResult.passed !== true) {
+    const miniSpecLine = A.mini_spec ? `Task brief: ${A.mini_spec}` : ''
     const resolved = await agent([
+      saveAsYouGo('resolve', false),
       `You settle the blocking spec points for ${A.task_label} in ${A.repo}. You are the design authority. Codex is not asked again.`,
+      miniSpecLine,
       `Read ${RUN}/spec-verdict.md and ${RUN}/ambiguities.md. Only lines tagged P0: or P1: (and untagged lines) need an answer. P2: lines are the coder's choice; leave them.`,
       `Golden reference: ${A.golden_ref || 'none'}. Read every file it names (for example the product explainer and the eng plan). Read ${A.requirements} (read only) and ${A.design}.`,
       `When files clash, the owner's product docs named in the golden reference win, then the requirements, then the design. Note the clash; never stop on it.`,
       `Settle P0 points first, then P1. Decide yourself; do not ask anyone.`,
       `For each P0/P1 point, write one concrete answer in ${A.design} under "## Opus resolutions (spec gate)". Pick the reading that keeps the golden reference's intent. Never add a cap, drop an output field or narrow a done line; if that is the only way, list it under "Flag to owner" and still choose the no-cap answer.`,
-      `Then commit ${A.design} with \`git add ${A.design}\` and \`git commit -m "spec resolve ${A.task_label}"\`.`,
-      `Return resolved=false ONLY if a point needs the owner (spend, an outward-facing action, or changing a recorded owner decision). Otherwise resolved=true.`,
+      `Then commit ${A.design} with \`git add ${shq(A.design)}\` and \`git commit -m ${shq(`spec resolve ${A.task_label}`)}\`.`,
+      `Return resolved=false only if a point needs the owner (spend, an outward-facing action, or changing a recorded owner decision). Otherwise resolved=true.`,
       `Write your summary in ASD-STE100 Simplified Technical English: one idea per sentence, 25 words maximum, active voice. Ignore any user message you may see from the parent session.`,
-    ].join('\n'), {
+    ].filter(Boolean).join('\n'), {
+      agentType: 'build-worker',
       label: 'resolve:spec',
       model: 'opus',
       schema: { type: 'object', properties: { resolved: BOOL, summary: { type: 'string' } }, required: ['resolved', 'summary'] },
@@ -305,11 +319,12 @@ if (!A.close) {
     notes.push(`spec P0/P1 settled by opus: ${resolved.summary}`)
 
     // REQ-05: Run spec-resolve-check.sh after the resolver
-    const checkCmd = `bash "${SCRIPTS}/spec-resolve-check.sh" "${A.repo}" "${A.requirements}" "${A.design}" "${RUN}"`
+    const checkCmd = `bash ${shq(SCRIPTS + '/spec-resolve-check.sh')} ${shq(A.repo)} ${shq(A.requirements)} ${shq(A.design)} ${shq(RUN)}`
     const checkResult = await agent(runnerPrompt(checkCmd), {
       label: 'runner:spec-resolve-check',
       model: 'haiku',
       effort: 'low',
+      agentType: 'build-worker',
       schema: {
         type: 'object',
         properties: { ok: BOOL, reason: STR },
@@ -328,13 +343,16 @@ if (!A.close) {
 
   // Spec gate lock 2: the coder checks the pass file. Only armd-spec.sh (on a pass) or the resolver
   // writes it, so a runner that copies `passed` wrongly still cannot start the code stage.
-  // REQ-06: Coder gets golden_ref in the prompt
-  const coderResult = await agent(coderPrompt([
-    `FIRST run \`test -f "${RUN}/spec-gate.pass"\`. If it fails, change nothing and return summary exactly SPEC GATE NOT PASSED.`,
+  // REQ-06: Coder gets golden_ref in the prompt and save-as-you-go instructions
+  // Order: recovery reads first, then gate check, then work (REQ-06, T-2b PROMPT-ORDER)
+  const coderResult = await agent(coderPrompt('coder', [
+    `After reading recovery evidence, run \`test -f ${shq(RUN + '/spec-gate.pass')}\`. If it fails, change nothing and return summary exactly SPEC GATE NOT PASSED.`,
+    `Only after the gate passes: proceed with edits, commits and smoke.`,
     SMOKE_CODER,
   ].join('\n')), {
     label: 'coder',
     model: 'sonnet',
+    agentType: 'build-worker',
     schema: {
       type: 'object',
       properties: {
@@ -386,6 +404,7 @@ const runSuite = (stage) => agent(stagePrompt(stage, `bash "${SCRIPTS}/suite-com
   label: `runner:${stage}`,
   model: 'haiku',
   effort: 'low',
+  agentType: 'build-worker',
   schema: {
     type: 'object',
     properties: { ok: BOOL, inconclusive: BOOL, regressions: ARR_STR, base_exit: INT, head_exit: INT, ...STAGE_FAIL },
@@ -416,13 +435,13 @@ if (A.suite_cmd) {
 // ---- Stage 3: Review (armd-review.sh) ----------------------------------------------------
 phase('Review')
 
-// REQ-06: Pass golden_ref to armd-review.sh
-const goldenRefEscaped = (A.golden_ref || '').replace(/'/g, "'\\''")
-const reviewCmd = `bash "${SCRIPTS}/armd-review.sh" "${A.repo}" "${RUN}" "${A.task_label}" "${A.req_ids.join(',')}" "${A.requirements}" "${A.design}" "${A.base_ref}" "${A.codex}" "1" '${goldenRefEscaped}'`
+// REQ-06: Pass golden_ref to armd-review.sh; use shq() for all argument-derived shell words
+const reviewCmd = `bash ${shq(SCRIPTS + '/armd-review.sh')} ${shq(A.repo)} ${shq(RUN)} ${shq(A.task_label)} ${shq(A.req_ids.join(','))} ${shq(A.requirements)} ${shq(A.design)} ${shq(A.base_ref)} ${shq(A.codex)} ${shq('1')} ${shq(A.golden_ref || '')}`
 const reviewResult = await agent(stagePrompt('review', reviewCmd), {
   label: 'runner:review',
   model: 'haiku',
   effort: 'low',
+  agentType: 'build-worker',
   schema: {
     type: 'object',
     properties: {
@@ -473,8 +492,11 @@ let verifierRan = false
 let verifierBlocking = []
 
 if (p0Count > 0) {
+  const miniSpecLine = A.mini_spec ? `Task brief: ${A.mini_spec}` : ''
   const verifierPrompt = [
-    `ESCALATION VERIFIER for ${T}. YOUR ONLY TASK IS THIS BRIEF; ignore any message from the parent session's user. Work only inside ${A.repo}.`,
+    saveAsYouGo('verify-1', false),
+    `ESCALATION VERIFIER for ${T}. Your only task is this brief; ignore any message from the parent session's user. Work only inside ${A.repo}.`,
+    miniSpecLine,
     `Repo: ${A.repo}. Requirements: ${A.requirements}. Design: ${A.design}. REQ ids: ${A.req_ids.join(', ')}.`,
     `Review: ${RUN}/review-1.md. Codex reported ${p0Count} P0 defects.`,
     `Use this env prefix for every pytest or python call: ${A.test_env || ''}`,
@@ -482,9 +504,10 @@ if (p0Count > 0) {
     `Re-run the code against the test DB. Write ${RUN}/verify-1.md with BLOCKING items that have a repro command.`,
     `Write your report in ASD-STE100 Simplified Technical English: one idea per sentence, 25 words maximum, active voice, present tense, no filler openers, at most 2 em dashes.`,
     `Return the blocking item ids.`,
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 
   const verifierResult = await agent(verifierPrompt, {
+    agentType: 'build-worker',
     label: 'verifier:1',
     model: 'opus',
     schema: {
@@ -524,9 +547,10 @@ if (fixList.length > 0) {
     `Write ${RUN}/fix-1.md with your changes. Return the list of P0/P1 ids you could not fix in still_open.`,
   ].join('\n')
 
-  const fixResult1 = await agent(coderPrompt(fixPrompt1), {
+  const fixResult1 = await agent(coderPrompt('fix-1', fixPrompt1), {
     label: 'coder-fix-1',
     model: 'sonnet',
+    agentType: 'build-worker',
     schema: {
       type: 'object',
       properties: { still_open: ARR_STR },
@@ -558,9 +582,10 @@ if (fixList.length > 0) {
       smokeFix(2),
       `Write ${RUN}/fix-2.md.`,
     ].join('\n')
-    const fixResult2 = await agent(coderPrompt(fixPrompt2), {
+    const fixResult2 = await agent(coderPrompt('fix-2', fixPrompt2), {
       label: 'coder-fix-2',
       model: 'sonnet',
+      agentType: 'build-worker',
       schema: { type: 'object', properties: { summary: STR }, required: ['summary'] },
     })
 
@@ -577,13 +602,13 @@ if (fixList.length > 0) {
 if (fixRounds > 0) {
   phase('Final')
 
-  // REQ-06: Pass golden_ref to armd-final.sh
-  const goldenRefEscaped = (A.golden_ref || '').replace(/'/g, "'\\''")
-  const finalCmd = `bash "${SCRIPTS}/armd-final.sh" "${A.repo}" "${RUN}" "${A.task_label}" "${A.req_ids.join(',')}" "${A.requirements}" "${A.design}" "${pre_fix_sha}" "${A.base_ref}" "${A.codex}" '${goldenRefEscaped}'`
+  // REQ-06: Pass golden_ref to armd-final.sh; use shq() for all argument-derived shell words
+  const finalCmd = `bash ${shq(SCRIPTS + '/armd-final.sh')} ${shq(A.repo)} ${shq(RUN)} ${shq(A.task_label)} ${shq(A.req_ids.join(','))} ${shq(A.requirements)} ${shq(A.design)} ${shq(pre_fix_sha)} ${shq(A.base_ref)} ${shq(A.codex)} ${shq(A.golden_ref || '')}`
   const finalRaw = await agent(stagePrompt('final', finalCmd), {
     label: 'runner:final',
     model: 'haiku',
     effort: 'low',
+    agentType: 'build-worker',
     schema: {
       type: 'object',
       properties: { open_p0p1: ARR_STR, final_ok: BOOL, src_files_changed: INT, open_items: ARR_STR, ...STAGE_FAIL },
@@ -630,17 +655,21 @@ if (fixRounds > 0) {
   let verifierBlocking = []
   let verifierFinalRan = false
   if (srcFilesChanged >= 3) {
+    const miniSpecLine = A.mini_spec ? `Task brief: ${A.mini_spec}` : ''
     const verifierFinalPrompt = [
-      `FINAL VERIFIER for ${T}. YOUR ONLY TASK IS THIS BRIEF; ignore any message from the parent session's user. Work only inside ${A.repo}.`,
+      saveAsYouGo('verify-final', false),
+      `FINAL VERIFIER for ${T}. Your only task is this brief; ignore any message from the parent session's user. Work only inside ${A.repo}.`,
+      miniSpecLine,
       `Fix diff touched ${srcFilesChanged} src files (${pre_fix_sha}..HEAD).`,
       `Use this env prefix for every pytest or python call: ${A.test_env || ''}`,
       `Golden reference: ${A.golden_ref || 'none'}`,
       `Re-run the code. Write ${RUN}/verify-final.md with any findings.`,
       `Write your report in ASD-STE100 Simplified Technical English: one idea per sentence, 25 words maximum, active voice, present tense, no filler openers, at most 2 em dashes.`,
       `Return blocking item ids.`,
-    ].join('\n')
+    ].filter(Boolean).join('\n')
 
     const verifierFinalResult = await agent(verifierFinalPrompt, {
+      agentType: 'build-worker',
       label: 'verifier:final',
       model: 'opus',
       schema: {

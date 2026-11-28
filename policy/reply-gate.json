@@ -1,6 +1,6 @@
 {
- "_about": "Reply rewrite gate numbers and questions. Fitted 2026-11-24 on 936 tune replies (88 unclear); holdout 638 replies: 43% rewritten, 44/67 complaints caught. Spec: docs/plans/harness/reply-clarity-guard/reply-gate-spec.md. v2: request B sends all 7 training questions, because OpenJev answers change when a question is asked alone. v3: choice replies must follow the decision template (rules/writing-style.md section 5c). v4: shallow implications in a choice table also block; a choice reply may get one extra rewrite (max 2 per owner turn).",
- "version": "reply-gate-v4",
+ "_about": "Reply rewrite gate numbers and questions. Fitted 2026-11-24 on 936 tune replies (88 unclear); holdout 638 replies: 43% rewritten, 44/67 complaints caught. Spec: docs/plans/harness/reply-clarity-guard/reply-gate-spec.md. v2: request B sends all 7 training questions, because OpenJev answers change when a question is asked alone. v3: choice replies must follow the decision template (rules/writing-style.md section 5c). v4: shallow implications in a choice table also block; a choice reply may get one extra rewrite (max 2 per owner turn). v5 (2026-11-27 failure, docs/plans/harness/reply-clarity-guard/failures/): the gate keeps its own rewrite count, so it can block after another Stop hook used stop_hook_active; round 2 also runs for a rewrite still above the score limit; 'shall I', 'ok to', 'go ahead' and 'proceed' count as a question to choose; a table with a Recommend column marks a choice reply. v6 (2026-11-28 failure, owner: the first reply was 'already pretty good and in the table format I wanted'): rated_cell_share 0.6 -> 0.5; Rule 2 names only the missing part when a table is there; the name list drops apostrophe quotes, pairs split by punctuation, and filler words.",
+ "version": "reply-gate-v6",
  "model": "openjev-latest",
  "deadline_s": 3.0,
  "alarm_s": 7,
@@ -62,7 +62,7 @@
  "choice": {
   "has_options_min": 0.8,
   "tail_chars": 500,
-  "tail_regex": "\\b(which|should I|do you want|want me to|pick|choose|or)\\b",
+  "tail_regex": "\\b(which|should I|do you want|want me to|pick|choose|or|shall (?:i|we)|ok(?:ay)? to|go ahead|proceed)\\b",
   "decision_regex": "only you can (make|decide|answer)|decisions? (only )?(for|need) you\\b|\\b(?:(?:it|that|this)(?:'s| is)|is|are|be|remains?|up to|waits? (?:on|for)|waiting (?:on|for)|needs?|for) your (call|decision)s?\\b|(?:^|\\n)[\\s*#_>-]*your (call|decisions?)\\b(?! (?:is|are|was|were) (?:in|applied|recorded|now))|\\byour (call|decision)s?[*_]*:|you (need|have) to (decide|choose|pick)|needs? your (yes|decision|call|answer)|(flagged|flag) for (you|the owner)|owner (must|needs to|to) (decide|choose|pick)|open decisions?",
   "recommend_words": [
    "Recommend",
@@ -100,7 +100,7 @@
   ],
   "table_min_cols": 3,
   "table_min_rows": 2,
-  "rated_cell_share": 0.6,
+  "rated_cell_share": 0.5,
   "cell_min_words": 4,
   "implications_min": 0.5,
   "max_rewrites": 2

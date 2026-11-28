@@ -62,7 +62,7 @@ const coderPrompt = (it, note) => [
   `- {ESCALATION_CONDITIONS} = the item needs design, or touches files beyond: ${it.files.join(', ')}`,
   `- {TASK_DESCRIPTION} = ${it.description}`,
   `Work in ${A.repo}. Touch only these files and their tests: ${it.files.join(', ')}. Other agents share this tree.`,
-  `Owner rule (arm D): write NO new tests and skip the template's RED steps, unless the item text asks for tests. Keep the existing tests passing. Commit per item. Write ${readyFile(it)}.`,
+  `Owner rule (arm D): tests are off for this item unless its text asks for tests. Write no new tests. Skip the template's RED steps and its TDD Evidence table. Keep the existing tests passing. Commit per item. Write ${readyFile(it)}.`,
   note ? `FIX ROUND: ${note}` : '',
 ].join('\n')
 
@@ -70,8 +70,8 @@ const coderPrompt = (it, note) => [
 // Usage:   const r = await coderRun(item, '', '')   or coderRun(item, note, ':fix')
 // Gotchas: returns null for a dead item; the caller records it as a hole.
 async function coderRun(it, note, suffix) {
-  let r = await agent(coderPrompt(it, note), { label: `coder:${it.id}${suffix}`, phase: 'Coders', model: 'sonnet', schema: ART })
-  if (!r && !suffix) r = await agent(coderPrompt(it, 'the previous coder returned nothing'), { label: `coder:${it.id}:retry`, phase: 'Coders', model: 'sonnet', schema: ART })
+  let r = await agent(coderPrompt(it, note), { agentType: 'build-worker', label: `coder:${it.id}${suffix}`, phase: 'Coders', model: 'sonnet', schema: ART })
+  if (!r && !suffix) r = await agent(coderPrompt(it, 'the previous coder returned nothing'), { agentType: 'build-worker', label: `coder:${it.id}:retry`, phase: 'Coders', model: 'sonnet', schema: ART })
   return r
 }
 
@@ -97,14 +97,14 @@ const c1Prompt = (round) => [
 ].join('\n')
 if (QA_CYCLES >= 1 && done.length) {
   phase('QA')
-  let c1 = await agent(c1Prompt(1), { label: 'c1', phase: 'QA', model: 'sonnet', schema: C1 })
-  if (!c1) c1 = await agent(c1Prompt(1), { label: 'c1:retry', phase: 'QA', model: 'sonnet', schema: C1 })
+  let c1 = await agent(c1Prompt(1), { agentType: 'build-worker', label: 'c1', phase: 'QA', model: 'sonnet', schema: C1 })
+  if (!c1) c1 = await agent(c1Prompt(1), { agentType: 'build-worker', label: 'c1:retry', phase: 'QA', model: 'sonnet', schema: C1 })
   if (!c1) escalation = { stage: 'QA', reason: 'QA cycle-1 returned nothing twice' }
   else if (c1.verdict === 'FAIL') {
     const failing = done.filter((it) => c1.failing_items.includes(it.id))
     const targets = failing.length ? failing : done
     await pipeline(targets, (it) => coderRun(it, `QA cycle-1 found bugs in this item. Read ${cycle1} and fix every one.`, ':fix'))
-    c1 = await agent(c1Prompt(2), { label: 'c1:round2', phase: 'QA', model: 'sonnet', schema: C1 })
+    c1 = await agent(c1Prompt(2), { agentType: 'build-worker', label: 'c1:round2', phase: 'QA', model: 'sonnet', schema: C1 })
     if (!c1 || c1.verdict === 'FAIL') {
       escalation = { stage: 'QA', reason: `cycle-1 still FAIL after one fix cycle (N=1): ${c1 ? c1.failing_items.join(', ') : 'no output'}` }
     }
@@ -130,13 +130,13 @@ const verifyPrompt = (round, claims) => [
   round === 2 ? `ROUND 2 of 2 (final). Re-verify ONLY these fixed claims: ${claims}. Append a ## Round 2 section.` : '',
 ].join('\n')
 const isBlocking = (v) => v.contradicted > 0 || v.blocking.length > 0
-let ver = await agent(verifyPrompt(1, ''), { label: 'verify', phase: 'Verify', model: 'opus', schema: VERIFY })
-if (!ver) ver = await agent(verifyPrompt(1, ''), { label: 'verify:retry', phase: 'Verify', model: 'opus', schema: VERIFY })
+let ver = await agent(verifyPrompt(1, ''), { agentType: 'build-worker', label: 'verify', phase: 'Verify', model: 'opus', schema: VERIFY })
+if (!ver) ver = await agent(verifyPrompt(1, ''), { agentType: 'build-worker', label: 'verify:retry', phase: 'Verify', model: 'opus', schema: VERIFY })
 if (ver && isBlocking(ver) && !escalation) {
   const list = ver.blocking.join('; ') || `${ver.contradicted} CONTRADICTED claims`
   const hit = done.filter((it) => list.includes(it.id))
   await pipeline(hit.length ? hit : done, (it) => coderRun(it, `The verifier marked these BLOCKING in ${verification}: ${list}. Fix the ones in this item.`, ':fix-verify'))
-  ver = await agent(verifyPrompt(2, list), { label: 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY })
+  ver = await agent(verifyPrompt(2, list), { agentType: 'build-worker', label: 'verify:round2', phase: 'Verify', model: 'opus', schema: VERIFY })
   if (!ver || isBlocking(ver)) escalation = { stage: 'Verify', reason: `verifier round 2 still blocking: ${ver ? ver.blocking.join('; ') : 'no output'}` }
 } else if (ver && isBlocking(ver)) {
   open_items.push(`verifier BLOCKING (not fixed, wave already escalated): ${ver.blocking.join('; ')}`)
