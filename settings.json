@@ -77,6 +77,16 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/yklin/.claude/scripts/governance/worktree-guard.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "SubagentHandback",
         "hooks": [
           {
@@ -544,6 +554,10 @@
           {
             "type": "command",
             "command": "/Users/yklin/.claude/scripts/governance/governance-cleanup.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/yklin/.claude/scripts/governance/worktree-guard.sh release"
           },
           {
             "type": "command",

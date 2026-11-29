@@ -1,6 +1,6 @@
 #!/bin/bash
-# ABOUTME: PostToolUse hook for Bash. Shortens a result over 10,000 characters for the model.
-# ABOUTME: It saves the full output under ${TMPDIR:-/tmp}/claude-bash-out/YYYY-MM-DD/ and shows head, tail, path, hint.
+# ABOUTME: PostToolUse hook for Bash. Saves every non-empty output under ${TMPDIR:-/tmp}/claude-bash-out/YYYY-MM-DD/.
+# ABOUTME: A result over 5,000 characters is shortened for the model to head, tail, saved path and hint.
 # ABOUTME: Fail-open: on any error it prints nothing, so the original result stays.
 # ABOUTME: Kill switch: HARNESS_BASH_CAP=0. Wiring: qa/FEAT-TOKEN-FIXES/T-02/settings-snippet.json.
 # ABOUTME: Proof of the mechanism: qa/FEAT-TOKEN-FIXES/T-02/mechanism.md. Written 2026-11-28.
@@ -9,7 +9,7 @@ command -v python3 >/dev/null 2>&1 || exit 0
 exec python3 -I -c '
 import codecs, json, os, shutil, sys, tempfile, time
 
-LIMIT, HEAD, TAIL, CHUNK = 10000, 3000, 3000, 1 << 20
+LIMIT, HEAD, TAIL, CHUNK = 5000, 2000, 2000, 1 << 20
 HINT = "Narrow the command, or read the file in ranges"
 PRUNE_DAYS, PRUNE_EVERY = 2, 3600
 
@@ -59,7 +59,7 @@ def file_chunks(path):
 
 def prune(out_dir):
     # Purpose: delete saved outputs older than 2 days, at most once per hour.
-    # Usage: called after a successful cap. Older day folders go whole; the boundary day goes file by file.
+    # Usage: called after every save. Older day folders go whole; the boundary day goes file by file.
     # Gotchas: a lock folder stops a second hook from pruning at the same time; errors are ignored.
     stamp = os.path.join(out_dir, ".last-prune")
     lock = os.path.join(out_dir, ".prune-lock")
@@ -110,7 +110,7 @@ def main():
         return
     saved = resp.get("persistedOutputPath")
     stdout, stderr = resp.get("stdout") or "", resp.get("stderr") or ""
-    if not saved and len(stdout) + len(stderr) <= LIMIT:
+    if not saved and not stdout and not stderr:
         return
     if saved:
         chunks = file_chunks(saved)
@@ -121,7 +121,11 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     final, total, head, tail = save_and_excerpt(chunks, out_dir)
     if total <= LIMIT:
-        os.unlink(final)
+        # Short result: the model sees it whole; the saved copy stays for later lookup.
+        try:
+            prune(base)
+        except Exception:
+            pass
         return
     short = (head + "\n... [%d characters omitted] ...\n" % (total - len(head) - len(tail))
              + tail + "\n\nFull output (%d characters): %s\n%s" % (total, final, HINT))

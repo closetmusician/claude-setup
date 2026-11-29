@@ -1,7 +1,7 @@
 ---
 name: pr-review-pr
-description: "Comprehensive PR-diff review: provenance-checked scope, specialized reviewer agents, a skeptical verifier pass, and a findings-disposition gate. Canonical LOCAL PR-diff review skill — when this and pr-review-toolkit:review-pr, code-review:code-review, or the built-in /review all match, use this one. Use when the user says 'review this PR', 'check this PR', 'look at PR #N', 'pre-landing review', 'review what changed since my last review' (--since-last-review), or 'compare PRs 42 and 43' / 'which of these PRs should we merge' (--compare; supersedes multi-pr-review). NOT for: post-write review of uncommitted work (use garry-review), style-guide conformance only (use pr-review-toolkit:code-reviewer), structural-safety-only checks (use review — 'safety review'), plan/design docs (use plan-eng-review)."
-argument-hint: "[pr-number(s)] [aspects|personas] [--since-last-review] [--compare] [--prd path]"
+description: "Comprehensive PR-diff review: provenance-checked scope, specialized reviewer agents, a skeptical verifier pass, and a findings-disposition gate. Canonical LOCAL PR-diff review skill — when this and pr-review-toolkit:review-pr, code-review:code-review, or the built-in /review all match, use this one. Use when the user says 'review this PR', 'check this PR', 'look at PR #N', 'pre-landing review', 'review what changed since my last review' (--since-last-review), 'compare PRs 42 and 43' / 'which of these PRs should we merge' (--compare; supersedes multi-pr-review), or 'review what I just wrote' / 'check my code before I commit' (--written, with --agent in pipelines; supersedes garry-review). NOT for: style-guide conformance only (use pr-review-toolkit:code-reviewer), structural-safety-only checks (use review — 'safety review'), plan/design docs (use plan-eng-review)."
+argument-hint: "[pr-number(s)] [aspects|personas] [--since-last-review] [--compare] [--prd path] [--written] [--agent]"
 allowed-tools: ["Bash", "Glob", "Grep", "Read", "Task", "Write", "Edit", "AskUserQuestion"]
 ---
 
@@ -14,7 +14,8 @@ model running this skill) dispatches subagents, aggregates findings, and runs
 the disposition gate. It does not skip steps 0, 4, or 6 under any circumstances.
 
 **Arguments (optional):** "$ARGUMENTS" — PR number(s), aspect names, persona
-names, `parallel`, `--since-last-review`, `--compare`, `--prd <path>`.
+names, `parallel`, `--since-last-review`, `--compare`, `--prd <path>`,
+`--written`, `--agent`.
 
 ---
 
@@ -29,7 +30,9 @@ Every review starts with this checklist. No exceptions.
 1. **PR number in arguments** → that PR.
 2. **No number, but the current branch has a PR** → `gh pr view --json number`
    resolves it; use that PR.
-3. **No PR anywhere** → local branch review (see 0.3).
+3. **No PR anywhere** → local branch review (see 0.3). If the ask is about
+   code just written ("review what I just wrote", "before I commit"), or a
+   pipeline names garry-review, use Mode: --written instead.
 4. **Not a git repo** (`git rev-parse --show-toplevel` fails) → stop: "Not a git
    repository — nothing to review. Point me at a repo or a PR URL."
 
@@ -332,6 +335,29 @@ phrases: "review what changed since last review", "re-review the new commits",
 5. Steps 2-6 run unchanged on the delta scope (dispatch gate scales to the
    delta size).
 
+## Mode: --written (supersedes garry-review)
+
+Review code just written, before a pull request exists. The scope is the
+working tree (unsaved changes) plus commits not yet pushed.
+
+**Enter this mode when:** the invocation has `--written` or `--agent`; the ask
+is "review what I just wrote", "check my code" or "review before I commit"; or
+a pipeline prompt names garry-review.
+
+**Procedure:** Read and follow
+`~/.claude/skills/pr-review-pr/personas/code-quality.md` in full. It owns this
+mode: scope detection, the four review sections, confidence scores, the
+fix-first rules, and the two sub-modes.
+
+- **Interactive** (a person is present): ask questions and apply mechanical fixes.
+- **`--agent`** (a pipeline or subagent, no person present): ask nothing, edit
+  nothing except the findings file, write the file the prompt names, then stop.
+
+Steps 0.2-6 above do not apply in this mode. In `--agent` the findings file
+replaces the Step 6 question.
+
+---
+
 ## Mode: --compare (supersedes multi-pr-review)
 
 Compare 2+ PRs — competing implementations, a related set, or PRs vs a PRD.
@@ -381,6 +407,8 @@ file-count abort rule).
 /pr-review-pr safety                 # structural-safety pass only
 /pr-review-pr architecture domain    # two personas, sequential
 /pr-review-pr all parallel           # everything, parallel
+/pr-review-pr --written              # review code just written (no PR yet)
+/pr-review-pr --written --agent      # same, in a pipeline: no questions, findings file
 ```
 
 ## Notes
@@ -394,3 +422,5 @@ file-count abort rule).
   fixes.
 - `multi-pr-review` is superseded by `--compare`; its audit-overrides-synthesis
   rule and confidence calibration are built into Steps 3-4 here.
+- `garry-review` is superseded by `--written`; its full procedure is
+  `personas/code-quality.md`.

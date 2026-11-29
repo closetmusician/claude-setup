@@ -33,6 +33,7 @@ PREFERRED: domain stories — Registry not ToolRegistryManager, execute() not ex
 - Init git if missing (ask). Handle uncommitted changes before starting (ask).
 - Create WIP branch if task undefined. Commit frequently.
 - Never skip hooks. Stage explicitly: `git status`, then `git add <paths>` or `git add -u` (the git-safety hook denies `git add -A`, `--all` and `.`). Don't add random test files.
+- Another Claude session works in the same repo (any repo): work in your own worktree (`EnterWorktree` or `git worktree add`). Message that session before you merge back. `scripts/governance/worktree-guard.sh` denies edits and git index commands for a second live session in one checkout.
 
 ## Debugging Protocol
 Root cause only — no symptom fixes/workarounds. For any real bug: invoke `/investigate` (it owns the 4-phase protocol). Quick sanity order when triaging inline: read the error carefully → reproduce → check git diff → single hypothesis → minimal test → ONE fix at a time.

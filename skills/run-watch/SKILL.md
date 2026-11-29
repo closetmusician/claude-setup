@@ -1,6 +1,6 @@
 ---
 name: run-watch
-description: "One status check on a long multi-agent run. It finds stalled or off-track agents and pushes them to finish. It prints a plain-English table: % done, % left, a do/don't decision and an ETA per item. Below it go the total ETA and speed-ups. Safe speed-ups run at once. The rest become checklist items in the plan. Run it on a timer with \"/loop 10m /run-watch [plan path]\". Use on \"check on all agents\", \"are the agents stuck\", \"push them to finish\", \"status table with ETA\", \"/run-watch\". NOT for a done-claim on a deliverable (use evidence-backed-status). NOT for harness speed (use speed-tune). NOT for starting the run (use lead-orchestrator2)."
+description: "One status check on a long multi-agent run. It finds stalled or off-track agents and pushes them to finish. It prints a plain-English table: % done, % left, a do/don't decision and an ETA per item. Below it go the total ETA and speed-ups. Safe speed-ups run at once. The rest become checklist items in the plan. Run it on a timer with \"/loop 10m /run-watch [plan path]\". Use on \"check on all agents\", \"are the agents stuck\", \"push them to finish\", \"status table with ETA\", \"/run-watch\". Also the light done check: \"is this done\", \"what is the status of X\" (supersedes evidence-backed-status). NOT for harness speed (use speed-tune). NOT for starting the run (use lead-orchestrator2)."
 ---
 
 <!-- ABOUTME:
@@ -88,6 +88,21 @@ Only a script outside the session can catch a stall.
    No updates means delete the cron, also when an item waits on the owner (owner, 2026-11-28).
    Print the final table and the open items. Then call `CronDelete` (fixed interval) or
    `ScheduleWakeup` with `stop: true` (self-paced).
+
+## Done check (light)
+
+Use it for "is this done" or "what is the status of X", with or without a running loop.
+Also use it before you report any item as `done` in the table.
+
+1. Write the claim in one sentence.
+2. Name the proof: a command and its output, a file:line, a commit, or a probe.
+3. Run that check in this turn, and paste the key output line.
+4. Lead with one status word: `verified` (checked now, output shown), `observed` (read now),
+   `unverified` (someone else claimed it), or `candidate` (not yet proven).
+5. No proof you can name means no "done". Use `unverified` or `candidate`.
+
+The full word list, the probe menu and the rules for usage numbers are in `evidence.md`
+in this folder. Read it when a claim is about a usage count, a schedule, or a subagent report.
 
 ## Tick
 

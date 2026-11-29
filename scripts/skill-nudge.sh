@@ -32,7 +32,7 @@ m 'review (this|the|that) pr\b|check (this|the) pr\b|review pr *#?[0-9]|adversar
 m 'review.*(these|multiple|all).*prs|review [0-9]+ prs' \
   && nudge "multi-pr-review" "multi-PR review"
 m 'review (the |my )?(code|what (i|you) (just )?(wrote|did|built))' \
-  && nudge "garry-review" "post-write code quality review"
+  && nudge "pr-review-pr" "review of code just written (--written)"
 m 'safety review|structural review|sql.*(safety|injection).*review' \
   && nudge "review" "structural safety review"
 m '(break|decompose|split).*(prd|spec).*(stor|ticket)|story breakdown|stories from (the |this )?prd' \
