@@ -1,6 +1,6 @@
 ---
 name: eng-planning
-description: "Turns an approved PRD into a feature design doc (+ API contract when API boundaries exist), with conditional depth: Tier 1 (lightweight) or Tier 2 (full). Use on 'plan the architecture for this feature', 'design the feature', 'produce specs', 'run eng-planning on <PRD>', 'engineering plan for this PRD'. Accepts --tier, --feature-id, --output, --fresh, --skip-review, --questions-upfront. NOT for decomposing a PRD into stories ('break this into stories' → eng-stories), NOT for task-level file design (code-architect), NOT for writing or critiquing the PRD itself (prd-writer / prd-review), NOT for reviewing an existing plan (plan-eng-review)."
+description: "Turn an approved PRD into a feature design doc (plus API contract), Tier 1 or Tier 2. Use on 'plan the architecture', 'design the feature', 'produce specs', 'engineering plan for this PRD'. NOT for eng-stories, code-architect, prd-writer, prd-review or plan-eng-review."
 ---
 
 # Engineering Planning

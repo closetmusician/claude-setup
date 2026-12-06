@@ -1,6 +1,6 @@
 ---
 name: epic-story-assistant-dual
-description: Guide Product Managers/BAs through creating high-quality Epic/PRD and Story documents using two archetype templates on a shared spine — a UI-feature archetype and a backend/platform archetype — with explicit document-type and surface confirmation, namespaced requirement IDs, BDD embedded in the functional-requirements table, a mandatory logging/telemetry section for every new feature, a standing AI/RAG/MCP assessment-and-extension gate (including first-time RAG/MCP build content), and quality checks. Use whenever the user says "create a PRD/epic," "write a story doc," "document a feature," asks for help with product requirements, or shares a Discovery Brief / Jira ticket / Confluence page to turn into a PRD/Epic/Story — for both user-facing features and backend/data/instrumentation work.
+description: "Guide PMs and BAs to write Epic/PRD and Story docs from UI and backend templates, with requirement IDs, BDD and a logging section. Use on 'create a PRD/epic', 'write a story doc', 'document a feature'."
 ---
 
 # Epic/Story Assistant (Dual Archetype)

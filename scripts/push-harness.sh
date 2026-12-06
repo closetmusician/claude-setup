@@ -31,10 +31,14 @@ if (( ${#changed[@]} )); then
 fi
 
 # 1) Company copy: branch plus PR. The owner or a reviewer merges it.
-branch="sync-$(date +%Y-%m-%d-%H%M)"
-run git push diligent "main:${branch}"
-run gh pr create -R DiligentCorp/claude-setup -B main -H "$branch" \
-  --title "Sync harness main $(git rev-parse --short main)" --body "Sync of private main. Secret scan passed."
+# Skip when diligent/main already holds main: gh refuses an empty PR, and set -e would stop steps 2 and 3.
+branch="(none, diligent already in sync)"
+if ! git merge-base --is-ancestor main diligent/main; then
+  branch="sync-$(date +%Y-%m-%d-%H%M)"
+  run git push diligent "main:${branch}"
+  run gh pr create -R DiligentCorp/claude-setup -B main -H "$branch" \
+    --title "Sync harness main $(git rev-parse --short main)" --body "Sync of private main. Secret scan passed."
+fi
 
 # 2) Private personal copy: full main, fast-forward only.
 run git push personal main

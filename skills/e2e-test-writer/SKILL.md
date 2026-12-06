@@ -1,11 +1,6 @@
 ---
 name: e2e-test-writer
-description: >
-  Generate end-to-end test YAML specifications from a feature spec or PRD acceptance
-  criteria. Use when asked to "write e2e tests", "create test specs from this PRD",
-  "generate acceptance test YAML", or "translate requirements into YAML tests".
-  NOT for running tests (qa), NOT for reviewing code (garry-review).
-  Outputs YAML spec files only. The qa skill tests live apps and does not read these files.
+description: "Generate end-to-end test YAML specs from a feature spec or PRD acceptance criteria. Use on 'write e2e tests', 'create test specs from this PRD', 'generate acceptance test YAML'. NOT for running tests (qa) or code review (pr-review-pr). Outputs YAML only."
 ---
 
 # E2E Test Writer

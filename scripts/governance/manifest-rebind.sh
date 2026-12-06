@@ -24,6 +24,13 @@ ROLE="${2:-}"
 
 TMP_MANIFEST="$STATE/run-manifest.json.tmp.$$"
 
+# Clear any per-entry binding files for matching (task, role) entries.
+for idx in $(jq -r --arg t "$TASK" --arg r "$ROLE" \
+  '.tasks // [] | to_entries[] | select(.value.task_id == $t and .value.role == $r) | .key' \
+  "$MANIFEST" 2>/dev/null); do
+  rm -f "$STATE/manifest-bindings/$idx" 2>/dev/null || true
+done
+
 # Null out the agent_id and bound_ts for the matching entry — atomic via tmp+mv (D9).
 jq --arg t "$TASK" --arg r "$ROLE" \
   '(.tasks[] | select(.task_id == $t and .role == $r)) |= (.agent_id = null | .bound_ts = null)' \

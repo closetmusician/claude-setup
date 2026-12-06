@@ -1,20 +1,6 @@
 ---
 name: skill-lifecycle
-description: >-
-  Lifecycle discipline for Claude Code skills: before creating a new skill,
-  first decide whether to sharpen / split / merge / rename / demote / archive an
-  existing one; and how to archive safely (MOVE to skills-archive/, update
-  routing in the SAME change — the skill listing regenerates from SKILL.md
-  frontmatter, so it is not hand-edited — grep every caller including
-  cross-repo). Fire when asked to create a skill, when you notice two skills
-  overlap, when a skill is stale/unused/broken, or when auditing the skill set
-  for cruft. Encodes this harness's classification rubric and trigger-quality
-  checklist. NOT for authoring the BODY of a specific skill's procedure (write
-  it directly), NOT for hooks (hook-authoring), NOT for editing
-  settings.json (update-config), NOT for reviewing code you just wrote
-  (garry-review), and NOT for mapping a product repo's architecture
-  (codebase-mapping). This skill governs whether a skill should exist
-  and how it enters/leaves the set.
+description: "Decide whether a skill should exist: sharpen, split, merge, rename, demote or archive. Use on 'create a skill', 'two skills overlap', 'audit the skills'. NOT for skill body text, hooks (hook-authoring), settings.json (update-config), pr-review-pr or codebase-mapping."
 allowed-tools:
   - Bash
   - Read

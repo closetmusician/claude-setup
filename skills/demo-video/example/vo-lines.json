@@ -1,0 +1,67 @@
+[
+ {
+  "id": "o1",
+  "text": "Warren.ai is an AI agent team for governance professionals, like General Counsels and Company Secretaries. It finds what needs action, works out the plan, gives each task to the right owner, and follows up until the work is done.",
+  "at": 0.5
+ },
+ {
+  "id": "o2",
+  "text": "The follow-up can happen in email, on the web or on mobile, and soon in Teams or Slack, or even from Claude or ChatGPT.",
+  "at": 13.6
+ },
+ {
+  "id": "o2b",
+  "text": "So the team spends its time on judgement, not on chasing people.",
+  "at": 21.9
+ },
+ {
+  "id": "o3",
+  "text": "Here's one regulatory change, from alert to done.",
+  "at": 26.75
+ },
+ {
+  "id": "d1",
+  "text": "Imagine you're the General Counsel of Salesforce. Warren.ai emails you about a new EU rule. From 12 January, cloud providers can't charge EU customers to switch. It quotes your own 10-K to show why it might apply.",
+  "at": 30.3
+ },
+ {
+  "id": "d3",
+  "text": "To start the work, you reply with a name and an email. That's all Warren.ai needs from you.",
+  "at": 43.4
+ },
+ {
+  "id": "d5",
+  "text": "Now the owner of the task gets an email. It says who asked, what to do, and by when.",
+  "at": 50.3
+ },
+ {
+  "id": "d6",
+  "text": "His team checks the contracts, and he replies in his own words. No login, no portal. Until he replies, Warren.ai sends reminders.",
+  "at": 56.0
+ },
+ {
+  "id": "d8",
+  "text": "Then Warren.ai tells you it's done, and stops the reminders. You didn't chase anyone.",
+  "at": 65.5
+ },
+ {
+  "id": "d9",
+  "text": "One click opens the work in the web app, with every step logged.",
+  "at": 71.2
+ },
+ {
+  "id": "d10",
+  "text": "Home shows what needs you, the next change to review, and the Compliance Calendar, with this task done.",
+  "at": 78.5
+ },
+ {
+  "id": "c1",
+  "text": "That's Warren.ai. It found what applies, gave it to the right person, and tracked it to done. All you did was decide who owns it.",
+  "at": 87.6
+ },
+ {
+  "id": "c2",
+  "text": "And this is only the beginning. We're planning a whole team of agents, for board prep and follow-up, filings drafts, M&A due diligence, entity management, third-party and cyber risk, and more.",
+  "at": 94.4
+ }
+]

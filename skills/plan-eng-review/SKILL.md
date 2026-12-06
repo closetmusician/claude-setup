@@ -1,15 +1,7 @@
 ---
 name: plan-eng-review
 interactive: true
-description: |
-  Interactive engineering review of a plan/design doc before implementation —
-  locks in architecture, data flow, edge cases, test coverage, and performance,
-  amending the plan doc inline as decisions land. Canonical plan reviewer
-  (eng-review is a deprecated alias). Use on "review the architecture",
-  "engineering review", "review this plan", "lock in the plan"; voice aliases
-  "tech review", "technical review", "plan engineering review". NOT for PR
-  diffs (pr-review-pr), post-write code (garry-review), product/scope strategy
-  (ceo-review).
+description: "Interactive engineering review of a plan or design doc before building: architecture, data flow, edge cases, tests, performance. Use on 'review the architecture', 'engineering review', 'review this plan', 'tech review'. NOT for PR diffs (pr-review-pr) or ceo-review."
 allowed-tools:
   - Read
   - Write

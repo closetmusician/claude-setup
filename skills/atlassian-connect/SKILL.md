@@ -1,6 +1,6 @@
 ---
 name: atlassian-connect
-description: "Establishes Atlassian (JIRA + Confluence) connectivity for the session — the auth bootstrap that eng-stories Jira delivery, jira-update, pm-jira, and atlassian-update depend on. Prefers direct REST API with the user's API token; registers the MCP server only as a fallback. Use when a task needs JIRA or Confluence access and connectivity is unverified, when Atlassian API calls return 401/403, or when the user says 'connect to Atlassian', 'connect to JIRA', or 'set up Confluence access'. NOT for editing Confluence page bodies (use atlassian-update) or daily JIRA triage (use pm-jira)."
+description: "Set up Atlassian (JIRA and Confluence) access for the session: REST API first, MCP fallback. Use on 'connect to Atlassian', 'connect to JIRA', 'set up Confluence access', 401/403 errors. NOT for Confluence page edits (atlassian-update) or JIRA triage (pm-jira)."
 ---
 
 <!-- ABOUTME:

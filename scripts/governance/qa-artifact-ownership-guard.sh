@@ -105,16 +105,14 @@ _glob_matches() {
   return 1
 }
 
-# claim_binding ENTRY_INDEX AID — atomically set agent_id+bound_ts on the matched entry.
-# Uses tmp+mv (D9) so a concurrent guard claim + binder append won't tear the manifest.
+# claim_binding ENTRY_INDEX AID — atomically record agent_id under an individual entry key.
+# Uses tmp+mv (D9) so a concurrent guard claim won't tear the binding or rewrite run-manifest.json.
 _claim_binding() {
   local idx="$1" aid="$2"
-  local manifest="$STATE/run-manifest.json"
-  local ts; ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "1970-01-01T00:00:00Z")
-  local tmp="$STATE/run-manifest.json.tmp.$$"
-  jq --argjson i "$idx" --arg aid "$aid" --arg ts "$ts" \
-    '.tasks[$i].agent_id = $aid | .tasks[$i].bound_ts = $ts' \
-    "$manifest" > "$tmp" && mv -f "$tmp" "$manifest" || true
+  local bind_dir="$STATE/manifest-bindings"
+  mkdir -p "$bind_dir" 2>/dev/null || true
+  local tmp="$bind_dir/${idx}.tmp.$$"
+  printf '%s' "$aid" > "$tmp" && mv -f "$tmp" "$bind_dir/${idx}" || true
   emit_event "trust_decision" \
     "{\"guard\":\"qa-artifact-ownership-guard\",\"claim_type\":\"role_claim\",\"entry_idx\":$idx}" \
     outcome="claimed" source="qa-artifact-ownership-guard.sh" || true
@@ -130,42 +128,54 @@ _manifest_role_check() {
   # FAIL-OPEN: no manifest → today's behavior (allow subagent)
   [[ -f "$manifest" ]] || return 0
 
-  # FAIL-OPEN: schema != 1 → forward-compat safety
-  local schema; schema=$(jq -r '.schema // 0' "$manifest" 2>/dev/null)
-  [[ "$schema" == "1" ]] || return 0
+  # Use a mtime:size-keyed row cache so repeated checks avoid re-parsing the full manifest.
+  local sig cache="$STATE/run-manifest.rows.cache" meta="$STATE/run-manifest.rows.meta"
+  sig=$(stat -f '%m:%z' "$manifest" 2>/dev/null || stat -c '%Y:%s' "$manifest" 2>/dev/null || echo "")
+  local rows=""
+  if [[ -n "$sig" && -f "$meta" && -f "$cache" && "$(<"$meta")" == "$sig" ]]; then
+    rows=$(<"$cache")
+  else
+    rm -rf "$STATE/manifest-bindings" 2>/dev/null || true
+    rows=$(jq -r '
+      if (.schema // 0) == 1 then
+        (.tasks // []) | to_entries[] |
+        .key as $i | .value as $t |
+        ($t.artifact_globs // [])[] |
+        select(. != null and . != "") |
+        "\($i)\u001f\($t.agent_id // "")\u001f\($t.role // "unknown")\u001f\($t.task // "")\u001f\(.)"
+      else empty end
+    ' "$manifest" 2>/dev/null) || return 0
+    if [[ -n "$sig" ]]; then
+      printf '%s\n' "$rows" > "${cache}.tmp.$$" 2>/dev/null && mv -f "${cache}.tmp.$$" "$cache" 2>/dev/null || true
+      printf '%s' "$sig" > "${meta}.tmp.$$" 2>/dev/null && mv -f "${meta}.tmp.$$" "$meta" 2>/dev/null || true
+    fi
+  fi
+  [[ -z "$rows" ]] && return 0
 
   # Normalize to project-relative path for glob matching.
   local rel; rel=$(_project_relative "$fp")
 
-  # Find the first manifest entry whose artifact_globs matches rel.
-  # Iterate over entries — jq array iteration is the cleanest BSD-safe approach.
-  local entry_count; entry_count=$(jq '.tasks | length' "$manifest" 2>/dev/null || echo 0)
-  local i bound entry_role entry_task
-  for ((i=0; i<entry_count; i++)); do
-    local globs_len; globs_len=$(jq --argjson i "$i" '.tasks[$i].artifact_globs | length' "$manifest" 2>/dev/null || echo 0)
-    local j
-    for ((j=0; j<globs_len; j++)); do
-      local glob_pat; glob_pat=$(jq -r --argjson i "$i" --argjson j "$j" '.tasks[$i].artifact_globs[$j]' "$manifest" 2>/dev/null)
-      [[ -z "$glob_pat" || "$glob_pat" == "null" ]] && continue
-      if _glob_matches "$glob_pat" "$rel"; then
-        # Found a matching entry at index i.
-        bound=$(jq -r --argjson i "$i" '.tasks[$i].agent_id // empty' "$manifest" 2>/dev/null)
-        if [[ -z "$bound" ]]; then
-          # Unclaimed: first-write-wins claim. Allow.
-          _claim_binding "$i" "$aid"
-          return 0
-        fi
-        if [[ "$bound" == "$aid" ]]; then
-          # Right agent. Allow.
-          return 0
-        fi
-        # Wrong agent — DENY. Build message from manifest entry.
-        entry_role=$(jq -r --argjson i "$i" '.tasks[$i].role // "unknown"' "$manifest" 2>/dev/null)
-        WRONG_ROLE_MSG="This QA artifact (${fp}) is bound to ${entry_role}/${bound} in run-manifest.json, but the writer is ${aid}. A subagent may not write another role's QA artifact — that is how a coder's test gets miscounted as QA evidence (R10). Route the write through the spawned ${entry_role} agent, or if this is a legitimate re-spawn, have the orchestrator clear the stale binding with: manifest-rebind.sh ${entry_task:-?} ${entry_role}."
-        return 1
+  local idx bound entry_role entry_task glob_pat
+  while IFS=$'\x1f' read -r idx bound entry_role entry_task glob_pat; do
+    [[ -z "$glob_pat" ]] && continue
+    if _glob_matches "$glob_pat" "$rel"; then
+      if [[ -z "$bound" && -f "$STATE/manifest-bindings/${idx}" ]]; then
+        bound=$(<"$STATE/manifest-bindings/${idx}")
       fi
-    done
-  done
+      if [[ -z "$bound" ]]; then
+        # Unclaimed: first-write-wins claim. Allow.
+        _claim_binding "$idx" "$aid"
+        return 0
+      fi
+      if [[ "$bound" == "$aid" ]]; then
+        # Right agent. Allow.
+        return 0
+      fi
+      # Wrong agent — DENY. Build message from manifest entry.
+      WRONG_ROLE_MSG="This QA artifact (${fp}) is bound to ${entry_role}/${bound} in run-manifest.json, but the writer is ${aid}. A subagent may not write another role's QA artifact — that is how a coder's test gets miscounted as QA evidence (R10). Route the write through the spawned ${entry_role} agent, or if this is a legitimate re-spawn, have the orchestrator clear the stale binding with: manifest-rebind.sh ${entry_task:-?} ${entry_role}."
+      return 1
+    fi
+  done <<< "$rows"
 
   # Path not bound to any role → allow (no regression, D8 fail-open).
   return 0

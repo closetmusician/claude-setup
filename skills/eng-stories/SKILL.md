@@ -1,6 +1,6 @@
 ---
 name: eng-stories
-description: "Decomposes an approved PRD into Jira-ready epics and stories with behavioral acceptance criteria extracted from existing source code, in strict PM-facing language. Use on 'decompose PRD into stories', 'break down into stories', 'break this PRD into stories', 'story breakdown', 'turn this PRD into Jira stories'. Flags: --source-repos (paths/URLs for behavioral extraction — REQUIRED in headless/batch runs), --feature-id (parallel-safe namespacing), --story-size team|large (default team: one user action, ~2 ACs), --auto-approve (batch: bypass the human approval gate), --headless (non-interactive contract), --jira <PROJECT-KEY> (post epic→story→subtask after approval). NOT for architecture docs, API contracts, or infrastructure planning (use /eng-planning), NOT for greenfield features with no existing source (use /eng-planning or manual story writing), NOT for writing/reviewing the PRD itself (/prd-writer, /prd-review)."
+description: "Split an approved PRD into Jira-ready epics and stories with acceptance criteria from source code. Use on 'break this PRD into stories', 'story breakdown'. Flags: --source-repos, --jira. NOT for architecture or greenfield (/eng-planning) or PRD work (/prd-writer, /prd-review)."
 ---
 
 <!-- ABOUTME: PRD-to-stories decomposition skill with behavioral expansion. -->

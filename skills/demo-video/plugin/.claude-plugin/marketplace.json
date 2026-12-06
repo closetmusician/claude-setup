@@ -1,0 +1,8 @@
+{
+  "name": "demo-video",
+  "description": "Local marketplace for the demo-video plugin.",
+  "owner": { "name": "Yu-Kuan" },
+  "plugins": [
+    { "name": "demo-video", "source": "./", "description": "Commands and safety hooks for the demo-video skill." }
+  ]
+}

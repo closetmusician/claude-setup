@@ -2,6 +2,7 @@
 name: evidence-backed-status
 description: "RETIRED. Do not pick this skill for new work. Done checks and status reports now live in run-watch (the 'Done check' section, full rules in ~/.claude/skills/run-watch/evidence.md). For 'is this done' or 'what is the status of X', use run-watch."
 argument-hint: "[use /run-watch instead]"
+disable-model-invocation: true
 ---
 
 # evidence-backed-status: retired

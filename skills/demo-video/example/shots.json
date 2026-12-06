@@ -1,0 +1,73 @@
+{
+ "_note": "Shape example for record.mjs only. The URL, selectors and names are placeholders. Write a new shot list for each video.",
+ "window": "headless",
+ "rename": {
+  "OldName": "NewName"
+ },
+ "shots": [
+  {
+   "id": "s1",
+   "steps": [
+    {
+     "do": "goto",
+     "url": "https://app.example.com/home"
+    },
+    {
+     "do": "pause",
+     "ms": 1500
+    },
+    {
+     "do": "hover",
+     "sel": "text=Inbox"
+    },
+    {
+     "do": "click",
+     "sel": "text=Inbox"
+    },
+    {
+     "do": "wait",
+     "sel": "[data-test=inbox-list]"
+    },
+    {
+     "do": "type",
+     "sel": "input[placeholder='Search']",
+     "text": "board pack"
+    },
+    {
+     "do": "scroll",
+     "dy": 500
+    },
+    {
+     "do": "pause",
+     "ms": 2500
+    }
+   ]
+  },
+  {
+   "id": "mockup",
+   "serve": "./mockup",
+   "steps": [
+    {
+     "do": "goto",
+     "url": "/"
+    },
+    {
+     "do": "wait",
+     "sel": "[data-test=coming-soon]"
+    },
+    {
+     "do": "pause",
+     "ms": 1500
+    },
+    {
+     "do": "hover",
+     "sel": "text=Coming soon"
+    },
+    {
+     "do": "pause",
+     "ms": 1000
+    }
+   ]
+  }
+ ]
+}

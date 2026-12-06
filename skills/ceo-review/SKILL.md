@@ -1,11 +1,6 @@
 ---
 name: ceo-review
-description: >
-  CEO/product-lens plan review: scope, strategy, product decisions, "is this worth building",
-  prioritization, roadmap framing. Use when asked to "CEO review this", "product review this
-  plan", "is this the right thing to build", "scope check", "strategic review", "think bigger",
-  "expand scope", "rethink this", or "is this ambitious enough".
-  NOT for engineering quality review (plan-eng-review).
+description: "CEO/product-lens plan review: scope, strategy, prioritization, roadmap framing. Use on 'CEO review this', 'is this the right thing to build', 'scope check', 'think bigger', 'rethink this'. NOT for engineering quality review (plan-eng-review)."
 preamble-tier: 3
 version: 2.0.0
 allowed-tools:

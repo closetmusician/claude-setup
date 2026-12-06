@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Structural-safety review of a diff: SQL safety, LLM output trust boundaries, conditional side effects, shell injection, enum completeness — the bug classes tests rarely catch. Use ONLY when explicitly asked for a 'safety review', 'structural review', 'SQL safety check', or 'LLM safety check'. NOT the general PR review skill — 'review this PR' / 'code review' go to pr-review-pr, which invokes this skill as its optional safety dimension."
+description: "Structural-safety review of a diff: SQL safety, LLM trust boundaries, side effects, shell injection, enum completeness. Use ONLY on 'safety review', 'structural review', 'SQL safety check', 'LLM safety check'. NOT for 'review this PR' or 'code review' (pr-review-pr)."
 allowed-tools: ["Bash", "Read", "Edit", "Grep", "Glob", "AskUserQuestion"]
 ---
 

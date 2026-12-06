@@ -1,17 +1,6 @@
 ---
 name: hook-authoring
-description: >-
-  How to write, wire, and prove a Claude Code hook (PreToolUse / PostToolUse /
-  Stop / UserPromptSubmit / SessionStart, and .githooks/*). Encodes the two
-  hardest-won lessons in this harness: parse session/agent identity from the
-  STDIN JSON payload (never from env — $SESSION_ID is never set, so env-reading
-  guards silently exit 0 in production); and test fixtures must drive the REAL
-  stdin contract (the .prompt vs .user_prompt bug shipped 15/15 green while
-  being a live no-op). Fire when creating or editing any hook script, any
-  guard/gate, any script wired into settings.json hooks or .githooks/, or when
-  writing the test suite for one. NOT for deciding WHETHER a behavior should be
-  a hook (that is update-config / maintenance-protocol.md) and NOT for editing
-  settings.json permissions (update-config skill).
+description: "Write, wire and prove a Claude Code hook (PreToolUse, PostToolUse, Stop, UserPromptSubmit, SessionStart, .githooks). Use on 'write a hook', 'edit a guard or gate', 'test a hook'. NOT for deciding whether something should be a hook, or settings.json permissions (update-config)."
 allowed-tools:
   - Bash
   - Read

@@ -154,16 +154,18 @@ M21=$(jq -cn '{
 }')
 check "21 unclaimed role first-write claim allow" allow \
   "$(with_manifest "$M21" run_guard Write "a_x" "$(wi "qa/FEAT/T-001-ready-for-review.md")")"
-# Also assert the claim was persisted into run-manifest.json
-if [[ -f "$STATE/run-manifest.json" ]]; then
+# Also assert the claim was persisted into manifest-bindings or run-manifest.json
+if [[ -f "$STATE/manifest-bindings/0" ]]; then
+  BOUND=$(<"$STATE/manifest-bindings/0")
+elif [[ -f "$STATE/run-manifest.json" ]]; then
   BOUND=$(jq -r '.tasks[0].agent_id // empty' "$STATE/run-manifest.json" 2>/dev/null)
-  if [[ "$BOUND" == "a_x" ]]; then
-    echo "PASS: 21b claim persisted (agent_id=a_x)"; PASS=$((PASS+1))
-  else
-    echo "FAIL: 21b claim NOT persisted — got '${BOUND:-<empty>}'"; FAIL=$((FAIL+1))
-  fi
 else
-  echo "FAIL: 21b run-manifest.json missing after claim"; FAIL=$((FAIL+1))
+  BOUND=""
+fi
+if [[ "$BOUND" == "a_x" ]]; then
+  echo "PASS: 21b claim persisted (agent_id=a_x)"; PASS=$((PASS+1))
+else
+  echo "FAIL: 21b claim NOT persisted — got '${BOUND:-<empty>}'"; FAIL=$((FAIL+1))
 fi
 
 # 22. manifest present, path NOT bound (different task) -> allow (no regression)

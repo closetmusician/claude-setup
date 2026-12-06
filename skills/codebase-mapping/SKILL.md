@@ -1,6 +1,6 @@
 ---
 name: codebase-mapping
-description: "Orchestrates comprehensive codebase architecture documentation, producing docs/arch-plan.md with feature-to-code mapping, database schema, API reference, ASCII diagrams, and PM-friendly change guidance. Use when the user wants to understand a codebase, onboard onto an unfamiliar project, create architecture docs, map features to code, or document system design. Triggers: 'map the codebase', 'architecture documentation', 'understand this codebase', 'create arch doc', 'document the system', 'codebase overview'. Spawns explorer and architect subagents, graph-accelerated when the code-review-graph plugin is available. NOT for reviewing diffs (use pr-review-pr), debugging (use investigate), or planning a single feature (use eng-planning)."
+description: "Write architecture docs (docs/arch-plan.md): feature-to-code map, schema, API reference, diagrams. Use on 'map the codebase', 'understand this codebase', 'create arch doc'. NOT for diff review (pr-review-pr), debugging (investigate) or one feature (eng-planning)."
 ---
 
 # Codebase Mapping

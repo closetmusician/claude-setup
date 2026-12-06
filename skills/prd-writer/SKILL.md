@@ -1,6 +1,6 @@
 ---
 name: prd-writer
-description: "Write a high-quality, data-driven PRD (Product Requirements Document) from scratch or from rough notes. Use whenever a user wants to CREATE a PRD, product spec, product brief, feature spec, or requirements document — including when they say 'write a PRD', 'help me spec this out', 'I need a product doc', 'turn this into a PRD', 'product requirements', or share rough notes/briefs asking to formalize them. Also the style/format authority when bulk-rewriting existing PRDs to this format (e.g., 'use prd-writer to rewrite every PRD', orchestrated subagent rewrites) — see the Bulk / Orchestrated Rewrite Contract. Compact by default — consolidates redundant sections, enforces 'describe once, reference by ID' (REQ-NNN), and mandates dense formatting. Enforces data-driven rigor, testable hypotheses, prior-art honesty, and structured engineering estimates. NOT for reviewing, critiquing, or improving an existing PRD — use /prd-review. NOT for pure engineering design docs, architecture docs, or technical RFCs that aren't product-facing — use /eng-planning."
+description: "Write a data-driven PRD from scratch or rough notes. Use on 'write a PRD', 'help me spec this out', 'turn this into a PRD', 'product requirements'. Format authority for bulk PRD rewrites. NOT for reviewing a PRD (/prd-review) or engineering design docs (/eng-planning)."
 ---
 
 ## Required Files

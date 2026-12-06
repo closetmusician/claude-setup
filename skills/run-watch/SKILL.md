@@ -1,6 +1,6 @@
 ---
 name: run-watch
-description: "One status check on a long multi-agent run. It finds stalled or off-track agents and pushes them to finish. It prints a plain-English table: % done, % left, a do/don't decision and an ETA per item. Below it go the total ETA and speed-ups. Safe speed-ups run at once. The rest become checklist items in the plan. Run it on a timer with \"/loop 10m /run-watch [plan path]\". Use on \"check on all agents\", \"are the agents stuck\", \"push them to finish\", \"status table with ETA\", \"/run-watch\". Also the light done check: \"is this done\", \"what is the status of X\" (supersedes evidence-backed-status). NOT for harness speed (use speed-tune). NOT for starting the run (use lead-orchestrator2)."
+description: "One status check on a long multi-agent run: finds stalled agents, prints a table with % done and ETA. Use on 'check on all agents', 'are the agents stuck', 'is this done', '/run-watch'. NOT for harness speed (speed-tune) or starting runs (lead-orchestrator2)."
 ---
 
 <!-- ABOUTME:
@@ -111,6 +111,18 @@ The loop prompt is short: "Run `bash ~/.claude/skills/run-watch/tick.sh <plan pa
 - `CHANGED`: run steps 1 to 7 in full. In step 2, search only the session's `subagents/` folder (the root saved in the state file) before you search all of `~/.claude/projects`.
 - `STOP <reason>`: if the reason is "all items done", first call `ListAgents` and check background tasks and workflows. If any still run, treat it as `CHANGED`.
   Otherwise print the final table line and the reason. Then call `CronDelete` for this loop's id (`ScheduleWakeup` with `stop: true` when self-paced).
+
+## AGY Cheap Mode (Default on Antigravity)
+
+When `/run-watch` runs in an AGY session:
+
+1. **Manual `/run-watch` (foreground check):** Run one `invoke_subagent(TypeName='research', Model='flash_lite', Role='Run Watch Checker', ...)` passing the active plan path, repo/workspace, and any active subagent/task IDs.
+   - The `flash_lite` subagent checks mtimes and last ~20 lines of active subagent/workflow transcripts, evaluates states (`working`, `stalled`, `off track`, `blocked`, `done`, `queued`), and returns the formatted 7-column `/run-watch` table plus **Total time left**, **Speed-ups**, and **Changes since the last check**.
+   - Main session prints the table directly in chat (never ask the user to open a file).
+2. **Continuous watch (zero-token background shell watcher):** Do **not** use a `schedule` cron to poll `/run-watch`. Instead, launch `bash ~/.claude/skills/run-watch/watch.sh --plan <plan> --root <dir> --interval 120 --stall 600` via `run_command(WaitMsBeforeAsync=500)`.
+   - `watch.sh` sleeps silently in bash (0 model tokens) and exits only on `CHANGED`, `STALLED`, or `STOP all items done`.
+   - When `watch.sh` exits and wakes the session, run step 1 (`flash_lite` check) and print the table. If work is still running, re-arm `watch.sh`. If `STOP`, stop watching.
+3. **Stop idle loops cleanly:** Never leave a `schedule` cron polling `/run-watch` overnight.
 
 ## Rules
 

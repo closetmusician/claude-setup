@@ -1,0 +1,6 @@
+{
+  "name": "demo-video",
+  "version": "0.2.0",
+  "description": "Make short product demo videos from screen recordings, with voice-over, captions, title cards and music, and review each draft in a browser page. Adds the demo-video skill, /demo-video:review, :render and :check, and two safety hooks.",
+  "author": { "name": "Yu-Kuan" }
+}

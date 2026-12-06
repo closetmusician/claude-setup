@@ -8,8 +8,8 @@
 
 ## Code Style
 - Match surrounding style (consistency > standards). No manual whitespace changes.
-- Smallest reasonable changes only. No rewrites without permission. No backward-compat code without approval.
-- Surgical-change test: every changed line must trace to the user's request. Remove imports/variables/functions that YOUR change made unused; pre-existing dead code — mention it, don't delete it.
+- Smallest reasonable changes only. No rewrites without permission. No backward-compat code without approval. During `/investigate`, "smallest reasonable change" means minimum sufficient repair across the broken contract's owners and callers.
+- Surgical-change test: every changed line must trace to the user's request. Remove imports/variables/functions that YOUR change made unused; pre-existing dead code — mention it, don't delete it (exception: during `/investigate`, you may delete broken legacy or compat branches that cause the bug, as well as code made unused by the repair; unrelated dead code remains outside scope).
 - Fix bugs in the code you are changing at once; log unrelated bugs (Memory & Tools below). Deduplicate even if difficult.
 
 ## Naming
@@ -36,7 +36,7 @@ PREFERRED: domain stories — Registry not ToolRegistryManager, execute() not ex
 - Another Claude session works in the same repo (any repo): work in your own worktree (`EnterWorktree` or `git worktree add`). Message that session before you merge back. `scripts/governance/worktree-guard.sh` denies edits and git index commands for a second live session in one checkout.
 
 ## Debugging Protocol
-Root cause only — no symptom fixes/workarounds. For any real bug: invoke `/investigate` (it owns the 4-phase protocol). Quick sanity order when triaging inline: read the error carefully → reproduce → check git diff → single hypothesis → minimal test → ONE fix at a time.
+Root cause only — no symptom fixes/workarounds (exception: during an active live incident, `/investigate` may apply its labeled Mitigation-First Branch — "mitigation: <what> — root cause pending" — before completing root-cause repair). For any real bug: invoke `/investigate` (it owns the root-cause protocol). Quick sanity order when triaging inline: read the error carefully → reproduce → check git diff → single hypothesis → minimal test → ONE fix at a time.
 
 ## Memory & Tools
 - Issue tracking: TaskCreate/TaskUpdate. Never discard tasks without approval.

@@ -1,19 +1,7 @@
 ---
 name: investigate
-version: 2.0.0
-description: >-
-  Systematic root-cause debugging for a known bug or error. Five phases:
-  root-cause investigation, pattern analysis, hypothesis testing,
-  implementation, verification & report. Iron Law: no fixes without root
-  cause. Primary method for non-trivial bugs: spawn 2-3 parallel investigation
-  agents with different angles and require convergence. Supports a
-  mitigation-first branch for live incidents. Trigger phrases: "debug this",
-  "fix this bug", "why is this broken", "investigate this error", "root cause
-  analysis", "figure out why". Also use it, instead of debugging directly,
-  when the user reports errors, 500s, stack traces, unexpected behavior, or
-  "it was working yesterday". NOT for discovering unknown bugs by testing an
-  app — /qa or /qa-only. NOT for navigation or page automation — /browse.
-  NOT for code review — /garry-review or /pr-review-pr.
+version: 3.0.1
+description: "Root-cause debugging for a known bug or error. No fix without a root cause. Use on 'debug this', 'why is this broken', 'root cause analysis', 500s, stack traces. NOT for finding unknown bugs (/qa, /qa-only), page automation (/browse) or code review (/pr-review-pr)."
 allowed-tools:
   - Bash
   - Read
@@ -38,17 +26,41 @@ The Iron Law binds every subagent you spawn, too.
 
 ## Completion Gate (no DONE without these)
 
-You may not declare the investigation DONE unless your final message contains:
-1. The **DEBUG REPORT** block (Phase 5), fully filled in — no empty fields.
-2. A **regression test**, only when the owner asks for tests on this job: file:line,
-   shown to FAIL without the fix and PASS with it (paste both runs, or the passing
-   run plus the pre-fix failure output). By default (arm D, no new tests), paste
-   the original repro run before the fix (fails) and after it (passes) instead.
-3. **Full test suite output** pasted — no regressions.
+Choose the path that matches the outcome:
 
-Under time pressure, report DONE_WITH_CONCERNS or BLOCKED and name the missing
-gate item. Do not skip the before-and-after proof. It is what shows the root
-cause was real, and time pressure tends to break this step first.
+### Path A: Fix Completion (`DONE`)
+You may not declare the investigation `DONE` unless your final message contains:
+1. The **DEBUG REPORT** block (Phase 5), fully filled in — no empty fields.
+2. **Before/after repro & failure-class proof:** paste the original repro run before
+   the fix (fails) and after it (passes), plus failure-class verification (affected
+   participants, start/stop lifecycle cycles, or legitimate cases that must remain
+   accepted). Only when the owner asks for tests on this job, also include a
+   regression test (`file:line`, shown to FAIL without the fix and PASS with it).
+3. **Full test suite output** pasted (when a suite exists) — no regressions.
+4. **Independent Codex falsifier** (for non-trivial fixes: cross-participant
+   semantics/ownership changes, heuristic/threshold/prompt edits, unverified
+   `Coverage Limits`, or files with a prior 30-day fix commit): `Falsifier:`
+   reports the independent
+   Codex review verdict and any resolved/remaining findings. Investigator self-review
+   does not satisfy independence. If Codex is unavailable or its review fails to
+   complete, status MUST be **`DONE_WITH_CONCERNS`** (never `DONE`, never reported as
+   passed), `Falsifier:` must state `unavailable (<reason>)` or `failed (<reason>)`,
+   and your final message must name the missing independent falsifier as the unmet
+   Completion Gate item.
+
+### Path B: Diagnosis-and-Handoff Completion (`DONE (diagnosis + handoff)`)
+Valid when the repair requires a new contract, staged migration, or product decision.
+Your final message must contain:
+1. The **DEBUG REPORT** block (Phase 5) with root-cause evidence, `Contract:`,
+   `Coverage:`, the reason repair requires planning, and the actual `/eng-planning`
+   handoff.
+2. Mark fix-only fields (`Fix:`, `Regression test:`, `Falsifier:`) as
+   `n/a (diagnosis + handoff)` because no repair was made. Do not claim a
+   successful fix, passing repro, or completed post-fix falsifier on this path.
+
+Under time pressure, report `DONE_WITH_CONCERNS` or `BLOCKED` and name the missing
+gate item. Do not skip the before-and-after proof on Path A. `BLOCKED` stays reserved
+for an unconfirmed root cause.
 
 ---
 
@@ -76,51 +88,26 @@ Phase 1.
 
 ---
 
-## Method Selection (choose before Phase 1)
+## Scope & Falsification
 
-**Parallel Convergence: the default for anything non-trivial.**
-Spawn 2-3 investigation subagents (Task tool, with a `model` named on each), each with a different angle,
-and require convergence before accepting a root cause. Use when any of: the
-bug spans more than one file, the stack trace doesn't point at an obvious
-line, the bug is intermittent, multiple plausible causes exist, or a first
-quick look didn't reveal the cause. This pattern has produced the fastest
-correct root causes in practice ("3/3 agents agree").
-
-**Linear Solo.** Run Phases 1-5 yourself, sequentially. Use it only when the bug
-is trivially localized: deterministic repro AND single file AND the error
-message names the exact line.
-
-- **Positive example (parallel):** "checkout intermittently 500s since
-  yesterday" → 3 agents: recent-diff angle, data-flow angle, environment angle.
-- **Negative example (parallel is waste):** `TypeError: cannot read 'name' of
-  undefined at UserCard.tsx:42` with an obvious missing null-guard → linear solo.
-
-### Parallel Convergence protocol
-
-1. **Spawn 2-3 agents in one message.** Each prompt contains: the full symptom
-   description, repro steps, relevant paths, and exactly one angle:
-   - **Angle A — recent changes:** `git log` / `git diff` since last-known-good;
-     assume the bug is in the diff. Report which change and why.
-   - **Angle B — data flow:** trace the failing value from input to the error
-     site; assume the bug is bad data or a missing transform/guard.
-   - **Angle C — environment/config:** env vars, dependency versions,
-     migrations, caches, feature flags, local-vs-CI differences; assume the
-     code is fine and the setup is wrong.
-2. Each agent must return: root-cause hypothesis + file:line evidence +
-   confidence (1-10). **Agents investigate only — no fixes** (Iron Law).
-   If browser repro is needed, only ONE agent may drive the browser (the
-   browse daemon is a singleton — parallel `$B` use deadlocks).
-3. **Convergence rule:** accept a root cause when ≥2 agents independently name
-   the same cause, OR one agent's hypothesis explains ALL evidence the others
-   collected. All-disagree → treat as zero confirmed hypotheses: go to Phase 3
-   yourself using their combined evidence.
-4. **Surface subagent failures immediately.** If any agent errors, stalls, or
-   returns nothing, say so to the user in your very next message ("Agent B
-   (data-flow) failed: <error>") and either respawn it once or continue with
-   the remaining agents, and say which. Do not continue as if it had reported,
-   because a silently missing angle looks identical to "no findings there."
-5. After convergence, YOU still run Phases 3-5 (confirm, fix, verify). Agent
-   agreement is evidence, not proof.
+- **Default:** single-investigator causal tracing with the **4-Line Pre-Edit Gate**
+  before any corrective edit. Agent agreement cannot replace causal evidence.
+- **Optional pre-fix falsifier:** when raw evidence conflicts, send the raw
+  observations (not your conclusion) to an independent reviewer/subagent and ask
+  for competing explanations.
+- **Mandatory post-fix independent Codex falsifier (non-trivial fixes):**
+  Required whenever any of these four triggers applies (do not run on local typos
+  or isolated single-site fixes):
+  1. Changed cross-participant semantics or lifecycle ownership (not merely having callers).
+  2. Edits to a heuristic, threshold, or prompt.
+  3. Unverified participants remaining in `Coverage Limits`.
+  4. A touched file has a prior fix commit in the bounded 30-day `git log`.
+  - **In Claude Code:** run `/codex:adversarial-review` or `codex exec -s read-only`.
+  - **In Gemini/AGY:** run `codex exec -s read-only`.
+  - Give the independent reviewer: your root-cause claim, the diff, the
+    responsible boundary, and the relevant paths. Ask it to hunt missed
+    siblings, legitimate-case regressions, and semantic masks.
+  - Investigator self-review does not satisfy independence.
 
 ---
 
@@ -131,29 +118,36 @@ Gather context before forming any hypothesis.
 1. **Collect symptoms:** read the error messages, stack traces, and repro
    steps carefully. If context is missing, find what you can first, then ask
    one batched AskUserQuestion.
-2. **Read the code:** trace the code path from the symptom back to potential
-   causes.
-3. **Check recent changes:**
+2. **Trace the boundary:** start with the affected paths and responsible
+   boundary. Expand through concrete producer, consumer, sibling, canonical
+   template, and lifecycle references. Batch searches over the current named
+   path set; do not walk unrelated data, run, worktree, or cache trees.
+3. **Check bounded history (one batched read):**
    ```bash
-   git log --oneline -20 -- <affected-files>
+   git log --oneline --since=30.days -n 20 -- <affected-files>
+   # or with a known-good revision:
+   git log --oneline <known-good-rev>..HEAD -n 20 -- <affected-files>
    ```
-   Was this working before? What changed? A regression means the root cause is
-   in the diff.
-4. **Reproduce:** can you trigger the bug deterministically? If not, gather
-   more evidence before proceeding — an unreproducible bug cannot be verified
-   fixed.
-5. **Check history in this repo:** prior fixes in the same files
-   (`git log --oneline -- <file>` + TODOS.md). Recurring bugs in the same area
-   are an architectural smell, not a coincidence.
+   Bound history traversal with a known-good revision (`<rev>..HEAD`) or a
+   date cutoff (`--since=<window>`), plus `TODOS.md` if relevant. Use `-n 20`
+   only as an output cap on that bounded range, never alone (without a revision
+   or date bound, `-n` still walks full repo history on sparse paths). Reuse
+   this single result for both recent-regression checks and prior-fix history.
+   Do not spawn `N+1` per-file `git log` calls or fall back to unbounded full
+   history when the range is unknown; record any missing range under
+   `Coverage Limits:`.
+4. **Reproduce:** trigger the bug deterministically. If not reproducible yet,
+   gather more evidence before proceeding — an unreproducible bug cannot be
+   verified fixed.
 
 Output: **"Root cause hypothesis: ..."** — a specific, testable claim about
 what is wrong and why.
 
-## Phase 2: Pattern Analysis
+## Phase 2: Pattern Analysis & 4-Line Pre-Edit Gate
 
 Check whether the bug matches a known pattern: race condition, null
-propagation, state corruption, integration failure, configuration drift or
-stale cache.
+propagation, state corruption, integration failure, configuration drift,
+stale cache, or broken contract across participants.
 
 **External pattern search:** if the bug matches no known pattern, WebSearch
 for "{framework} {generic error type}" and "{library} {component} known
@@ -161,6 +155,13 @@ issues". **Sanitize first:** strip hostnames, IPs, file paths, SQL, customer
 data — search the error category, not the raw message. If it can't be
 sanitized safely or WebSearch is unavailable, skip the search. A documented
 solution or known dependency bug becomes a candidate hypothesis in Phase 3.
+
+**4-Line Pre-Edit Gate (required before ANY corrective edit):**
+Write and verify these four lines before touching code:
+1. `Contract & Boundary:` expected behavior, observed violation, and responsible owner/boundary.
+2. `Competing Cause:` one credible alternative explanation.
+3. `Discriminating Observation:` one observation or test that separates them — **run it and paste the output** before any corrective edit (does not require a new automated test file).
+4. `Coverage Limits:` all known callers, writers, readers, copies, or loops of the same contract, checked vs. unverified. **Do not edit while any participant of the same contract remains unverified** (unless proved unreachable or handed off via `DONE (diagnosis + handoff)`).
 
 ## Phase 3: Hypothesis Testing
 
@@ -187,47 +188,58 @@ Before writing ANY fix, verify the hypothesis.
 - Proposing a fix before tracing data flow — you're guessing.
 - Each fix reveals a new problem elsewhere — wrong layer, not wrong code.
 
-## Phase 4: Implementation
+## Phase 4: Minimum Sufficient Repair
 
 Once root cause is confirmed:
 
-1. **Fix the root cause, not the symptom.** The smallest change that
-   eliminates the actual problem.
-2. **Minimal diff:** fewest files touched, fewest lines changed. Do not
-   refactor adjacent code.
-3. **Write the regression test** (only when the owner asks for tests on this job; otherwise skip it and keep the repro proof the Completion Gate names):
-   - **Fails** without the fix — run it against the pre-fix code (stash the
-     fix or write the test first) and paste the failure.
+1. **Fix the broken boundary (Minimum Sufficient Repair):** fix the root cause
+   and all discovered participants of the broken contract (producers, consumers,
+   sibling callers, canonical templates, lifecycle owners) without refactoring
+   unrelated features.
+2. **Delete broken legacy/compat branches or move deterministic logic out of
+   heuristics/LLMs** when those cause the bug, instead of patching symptoms.
+3. **Decide on any Mitigation-First Branch mitigation:** explicitly remove it or
+   state why it is kept.
+4. **Planning handoff check:** if the repair requires a new contract, staged
+   migration, or product decision, stop at diagnosis and hand off to
+   `/eng-planning` (`DONE (diagnosis + handoff)`).
+5. **Write the regression test** (only when the owner asks for tests on this
+   job; otherwise skip it and keep the before/after repro proof):
+   - **Fails** without the fix — run it against pre-fix code and paste the failure.
    - **Passes** with the fix — paste the passing run.
-4. **Run the full test suite.** Paste the output. No regressions allowed.
-5. **Blast-radius gate — fix touches >5 files → AskUserQuestion:**
-   ```
-   This fix touches N files. That's a large blast radius for a bug fix.
-   - Proceed: the root cause genuinely spans these files
-   - Split the fix: fix the critical path now, defer the rest
-   - Rethink the fix: maybe there's a more targeted approach
-   ```
+6. **Run the full test suite** (when a suite exists). Paste the output. No
+   regressions allowed.
 
-## Phase 5: Verification & Report
+## Phase 5: Verify Failure Class, Falsify & Report
 
-**Fresh verification:** re-run the original repro and confirm the bug is gone.
-This is the after-fix run that Completion Gate item 2 asks for. A green suite
-alone does not count.
-
-Then output the structured report (this block is Completion Gate element #1):
+1. **Fresh verification:** re-run the original repro and confirm the bug is gone,
+   AND verify the **failure class** (affected participants, start/stop lifecycle
+   cycles, legitimate cases that must remain accepted, or comparable perf/cost
+   workloads). A green suite alone does not count.
+2. **Post-fix independent Codex falsifier:** for non-trivial fixes
+   (cross-participant semantics/ownership changes, heuristic/threshold/prompt
+   edits, unverified `Coverage Limits`, or prior 30-day fix commits), run the
+   independent
+   Codex falsifier (`/codex:adversarial-review` or `codex exec -s read-only` in
+   Claude Code; `codex exec -s read-only` in Gemini/AGY) with your root-cause
+   claim, diff, responsible boundary, and relevant paths.
+3. **Output the structured report** (Completion Gate item #1):
 
 ```
 DEBUG REPORT
 ════════════════════════════════════════
 Symptom:         [what the user observed]
+Contract:        [expected behavior, violation, responsible boundary]
 Root cause:      [what was actually wrong]
-Method:          [parallel-convergence (N agents, verdict) | linear-solo]
+Method:          [single-investigator causal tracing | + pre-fix falsifier]
+Coverage:        [participants/sites checked vs. unverified]
 Mitigation:      [none | what was applied, and whether removed or kept]
-Fix:             [what changed, with file:line references]
-Evidence:        [test output + original-repro re-run showing it's fixed]
-Regression test: [only if the owner asked for tests: file:line + fail-then-pass proof | n/a]
-Related:         [TODOS.md items, prior bugs in same area, architectural notes]
-Status:          DONE | DONE_WITH_CONCERNS | BLOCKED
+Fix:             [what changed, with file:line references | n/a (diagnosis + handoff)]
+Evidence:        [before/after repro + failure-class checks + suite output | root-cause evidence + /eng-planning handoff]
+Regression test: [only if owner asked for tests: file:line + fail-then-pass proof | n/a]
+Falsifier:       [codex verdict + findings | n/a (trivial fix) | n/a (diagnosis + handoff) | unavailable (<reason>) | failed (<reason>)]
+Related:         [TODOS.md items, prior bugs in same area, architectural notes, or /eng-planning handoff]
+Status:          DONE | DONE (diagnosis + handoff) | DONE_WITH_CONCERNS | BLOCKED
 ════════════════════════════════════════
 ```
 
@@ -238,8 +250,15 @@ Status:          DONE | DONE_WITH_CONCERNS | BLOCKED
 - **3+ failed fix attempts → STOP and question the architecture.** Wrong
   architecture, not failed hypothesis.
 - **Completion status:**
-  - DONE — root cause found, fix applied, regression test written
-    if the owner asked for tests (fail→pass shown), full suite passes, original repro re-verified
-  - DONE_WITH_CONCERNS — fixed but cannot fully verify (intermittent bug,
-    needs staging); missing gate elements named
-  - BLOCKED — root cause unclear after investigation, escalated
+  - `DONE` — root cause found, minimum sufficient repair applied, before/after
+    repro and failure-class checks pass, regression test written if the owner
+    asked for tests (fail→pass shown), full suite passes (when present), and
+    independent Codex falsifier completed (for non-trivial fixes).
+  - `DONE (diagnosis + handoff)` — root cause found and evidenced, repair
+    requires a new contract, staged migration, or product decision, handed off
+    to `/eng-planning`; fix-only fields marked `n/a (diagnosis + handoff)`.
+  - `DONE_WITH_CONCERNS` — root cause found and repair applied, but
+    verification is incomplete (e.g., intermittent bug, needs staging, or
+    independent Codex falsifier was `unavailable`/`failed` on a non-trivial
+    fix); missing gate elements named explicitly.
+  - `BLOCKED` — root cause unclear after investigation, escalated.

@@ -1,0 +1,5 @@
+One file per site: sites/<host>.json. Host is lower case, no port. A shot can name another file with "site".
+Keys: selectors (name to selector), pages, found, notFound, oneWayDoors. See example.json.
+A step uses a selector as "@name" in sel, to or until. An unknown name stops the run before recording.
+oneWayDoors: text entries block any button whose text contains them (ignoring case). "@name" blocks a selector.
+Allow one press with "allow": "<exact button text>" on the step. For "@name" use "allow": "@name".

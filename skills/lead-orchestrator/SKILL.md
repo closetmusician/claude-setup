@@ -1,6 +1,7 @@
 ---
 name: lead-orchestrator
-description: OPT-IN ONLY. Run this skill only when the user types /lead-orchestrator by name or asks for the TDD pipeline by name. For every other orchestrate, fan-out, backlog, audit, live-debug or plan-execution ask, use lead-orchestrator2 instead (the default since 2026-11-17, owner). This is the older TDD/VIBE pipeline with four modes: feature, backlog, investigate-audit and live-debug. Its templates and gate scripts stay here because lead-orchestrator2 reuses them.
+description: "OPT-IN ONLY. Run this skill only when the user types /lead-orchestrator by name or asks for the TDD pipeline by name. For every other orchestrate, fan-out, backlog, audit, live-debug or plan-execution ask, use lead-orchestrator2 instead (the default since 2026-11-17, owner). This is the older TDD/VIBE pipeline with four modes: feature, backlog, investigate-audit and live-debug. Its templates and gate scripts stay here because lead-orchestrator2 reuses them."
+disable-model-invocation: true
 ---
 
 # Lead Orchestrator

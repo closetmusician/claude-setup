@@ -1,0 +1,111 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+/* PLAYER. Fixed code: do not edit it per video. All content lives in timeline.json (next to this file),
+   loaded through the generated timeline.js (window.TIMELINE). Edit timeline.json, never timeline.js.
+   timeline.json holds fps, theme (CSS variables, incl. --logo-on-dark and --logo-on-light), logoHtml, cardsHtml, CARDS, REVEALS, DEMO_IN, DEMO_OUT, SEGS, CALLOUTS, STEPS.
+   Times fit the example only. Set them from whisper word times and the "at" values in vo-lines.json. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;background:var(--bg)}
+#dark{position:absolute;inset:0;background:var(--dark)}
+.card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--on-dark);text-align:center;opacity:0}
+.word{font-size:132px;font-weight:700;letter-spacing:-3px}
+.word .dot{color:var(--accent)}
+.sub{font-size:44px;font-weight:500;color:var(--quiet);margin-top:18px}
+.big{font-size:84px;font-weight:700;letter-spacing:-1.5px;line-height:1.12}
+.big .em{color:var(--accent)}
+.list{display:flex;flex-direction:column;gap:34px;align-items:flex-start}
+.li{font-size:60px;font-weight:600;display:flex;align-items:center;gap:30px;opacity:0}
+.num{width:76px;height:76px;border-radius:50%;background:var(--accent);color:#fff;font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.chip{display:inline-block;margin-top:44px;padding:14px 30px;border-radius:999px;border:2px solid var(--chip-line);font-size:34px;font-weight:600;color:var(--chip-ink);opacity:0}
+.reveal{opacity:0}
+.tiles{display:grid;grid-template-columns:repeat(2,680px);gap:26px;margin-top:56px}
+.tiles.three{grid-template-columns:repeat(3,auto);justify-content:center}
+.tile{opacity:0;white-space:nowrap;padding:30px 34px;border-radius:20px;background:var(--tile);border:2px solid var(--tile-line);font-size:40px;font-weight:600;text-align:left;display:flex;align-items:center;gap:22px}
+.tile .bar{width:8px;height:44px;border-radius:3px;background:var(--accent);flex:none}
+#sub{position:absolute;left:0;right:0;margin:0 auto;width:fit-content;bottom:20px;max-width:1600px;padding:10px 26px;border-radius:12px;background:var(--caption-bg);color:#fff;font-size:34px;font-weight:500;line-height:1.32;text-align:center;opacity:0;white-space:normal}
+.kicker{font-size:30px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:var(--accent);margin-bottom:26px}
+#demo{position:absolute;inset:0;opacity:0}
+#label{position:absolute;left:226px;top:34px;height:48px;display:flex;align-items:center;gap:14px;font-size:26px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--ink)}
+#label .bar{width:10px;height:30px;background:var(--accent);border-radius:3px}
+#steps{position:absolute;right:226px;top:34px;height:48px;display:flex;align-items:center;gap:10px;font-size:24px;font-weight:600}
+.step{padding:8px 20px;border-radius:999px;color:var(--muted);background:var(--step-bg)}
+.step.on{background:var(--ink);color:#fff}
+.step.done{color:var(--ink);background:var(--step-done)}
+#frame{position:absolute;left:220px;top:96px;width:1480px;height:846px;border-radius:26px;background:var(--bezel);box-shadow:0 30px 70px rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.12)}
+#screen{position:absolute;left:10px;top:10px;width:1460px;height:826px;border-radius:17px;overflow:hidden;background:#1e1e1e}
+.layer{position:absolute;inset:0;overflow:hidden}
+.layer img{position:absolute;left:0;top:0;transform-origin:0 0}
+#callout{position:absolute;left:270px;top:872px;padding:18px 32px 18px 26px;border-radius:16px;background:var(--ink);color:#fff;font-size:34px;font-weight:600;display:flex;align-items:center;gap:18px;box-shadow:0 14px 34px rgba(0,0,0,.25);opacity:0}
+#dlogo{position:absolute;right:46px;bottom:30px;display:flex;align-items:center;gap:7.5px;color:#282E37}
+#dlogo svg{display:block;overflow:visible}
+#callout .bar{width:8px;height:34px;border-radius:3px;background:var(--accent)}
+</style></head>
+<body>
+<div id="stage">
+  <div id="demo">
+    <div id="label"><span class="bar"></span><span id="labeltext"></span></div>
+    <div id="steps"></div>
+    <div id="frame"><div id="screen"><div class="layer" id="L0"><img id="I0"></div><div class="layer" id="L1"><img id="I1"></div></div></div>
+    <div id="callout"><span class="bar"></span><span id="callouttext"></span></div>
+  </div>
+  <div id="dark"></div>
+  <div id="cards"></div>
+  <div id="dlogo"></div>
+  <div id="sub"></div>
+</div>
+<script src="captions.js"></script>
+<script src="timeline.js"></script>
+<script>
+if(!window.TIMELINE) throw new Error("window.TIMELINE missing: run render.mjs or vd to build timeline.js from timeline.json");
+const {fps:FPS,CARDS,REVEALS,DEMO_IN,DEMO_OUT,SEGS,CALLOUTS,STEPS}=window.TIMELINE;
+for(const [k,v] of Object.entries(window.TIMELINE.theme)) document.documentElement.style.setProperty(k,v);
+document.getElementById("cards").innerHTML=window.TIMELINE.cardsHtml;
+document.getElementById("dlogo").innerHTML=window.TIMELINE.logoHtml;
+const ease=x=>x<0?0:x>1?1:(x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2);
+const ramp=(t,a,d=.5)=>ease((t-a)/d);            // 0 to 1 from a over d
+const win=(t,a,b,d=.45)=>Math.min(ramp(t,a,d),1-ramp(t,b-d,d)); // in at a, out by b
+
+
+function cam(seg,lt){
+  const k=seg.cam; if(lt<=k[0][0]) return k[0].slice(1);
+  for(let i=0;i<k.length-1;i++){const a=k[i],b=k[i+1]; if(lt<=b[0]){const p=ease((lt-a[0])/(b[0]-a[0])); return [1,2,3].map(j=>a[j]+(b[j]-a[j])*p);} }
+  return k[k.length-1].slice(1);
+}
+const W=1460,H=826;
+function src(seg,lt){ if(seg.still) return seg.still; let f=Math.min(seg.n,Math.max(1,Math.floor(lt*FPS)+1)); return seg.dir+"/"+String(f).padStart(5,"0")+".jpg"; }
+async function setLayer(L,I,seg,lt,op){
+  L.style.opacity=op; if(op<=0){return;}
+  const s=src(seg,lt); if(I.getAttribute("src")!==s){I.setAttribute("src",s); await I.decode().catch(()=>{});}
+  let bg=seg.bg; (seg.bgAt||[]).forEach(([t,c])=>{if(lt>=t)bg=c}); L.style.background=bg;
+  const [cx,cy,w]=cam(seg,lt); const sc=W/w;
+  I.style.width=(seg.pw*sc)+"px"; I.style.height=(seg.ph*sc)+"px";
+  I.style.transform=`translate(${W/2-cx*sc}px,${H/2-cy*sc}px)`;
+}
+window.render=async function(t){
+  { const sb=document.getElementById('sub'); const c=CAPS.find(x=>t>=x[0]&&t<x[1]); if(c){sb.textContent=c[2]; sb.style.opacity=Math.min(1,(t-c[0])/0.12+ (CAPS.some(y=>Math.abs(y[1]-c[0])<0.01)?1:0));} else sb.style.opacity=0; }
+  // dark intro layer
+  const darkOp = t<DEMO_IN?1: t<DEMO_OUT? 1-ramp(t,DEMO_IN,.6) : ramp(t,DEMO_OUT,.6);
+  document.getElementById("dark").style.opacity=darkOp;
+  // switch the wordmark colour at the midpoint, a blend makes it vanish against the fading background
+  document.getElementById("dlogo").style.color = darkOp>0.5 ? "var(--logo-on-dark)" : "var(--logo-on-light)";
+  CARDS.forEach(([id,a,b])=>{const e=document.getElementById(id); const o=win(t,a,b); e.style.opacity=o; e.style.transform=`translateY(${(1-ramp(t,a,.6))*24}px)`;});
+  REVEALS.forEach(([id,a])=>{const e=document.getElementById(id); const o=ramp(t,a,.5); e.style.opacity=o; e.style.transform=`translateY(${(1-o)*18}px)`;});
+  // demo
+  const demo=document.getElementById("demo"); const dOp=Math.min(ramp(t,DEMO_IN,.6),1-ramp(t,DEMO_OUT,.6)); demo.style.opacity=dOp;
+  document.getElementById("frame").style.transform=`translateY(${(1-ramp(t,DEMO_IN,.9))*60}px)`;
+  if(dOp<=0) return;
+  let i=SEGS.findIndex(s=>t>=s.t0&&t<s.t1); if(i<0) i=t<SEGS[0].t0?0:SEGS.length-1;
+  const cur=SEGS[i], prev=SEGS[i-1], X=0.45;
+  const fade = prev? ramp(t,cur.t0,X):1;
+  await setLayer(document.getElementById("L1"),document.getElementById("I1"),cur,t-cur.t0,1);
+  if(prev && fade<1){ await setLayer(document.getElementById("L0"),document.getElementById("I0"),prev,t-prev.t0,1); document.getElementById("L1").style.opacity=fade; }
+  else document.getElementById("L0").style.opacity=0;
+  let label=cur.label; (cur.labelAt||[]).forEach(([lt,l])=>{if(t-cur.t0>=lt)label=l}); document.getElementById("labeltext").textContent=label;
+  let step=cur.step; (cur.stepAt||[]).forEach(([lt,n])=>{if(t-cur.t0>=lt)step=n});  // stepAt: [[t, step]] moves the step pill inside a segment
+  document.getElementById("steps").innerHTML=STEPS.map((s,j)=>`<span class="step ${j===step?'on':j<step?'done':''}">${j<step?'✓ ':''}${s}</span>`).join("");
+  const c=CALLOUTS.find(([a,b])=>t>=a-.01&&t<b); const co=document.getElementById("callout");
+  if(c){const o=win(t,c[0],c[1],.35); co.style.opacity=o; co.style.transform=`translateY(${(1-ramp(t,c[0],.4))*20}px)`; document.getElementById("callouttext").textContent=c[2];} else co.style.opacity=0;
+};
+</script></body></html>

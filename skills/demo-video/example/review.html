@@ -1,0 +1,513 @@
+<!doctype html>
+<!-- ABOUTME: Review page for a draft video: play, seek, draw red shapes, leave time-stamped notes.
+     ABOUTME: Input: ?v=<relative video path> in the URL, or a file picked in the page.
+     ABOUTME: Output: notes in localStorage per video, a Markdown copy, and a JSON download.
+     ABOUTME: Script tab (http only): edit the voice lines as plain text boxes, Save writes a new vo-lines.<ts>.json, Apply copies a prompt for Claude Code.
+     ABOUTME: Open: run `python3 -m http.server 8765` in the video folder, then browse to
+     ABOUTME: http://localhost:8765/review.html?v=drafts/<draft>.mp4 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video review</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #282E37; color: #eee; font: 14px -apple-system, system-ui, "Segoe UI", sans-serif; display: flex; height: 100vh; }
+  #left { flex: 1; min-width: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #right { width: 380px; display: flex; flex-direction: column; border-left: 1px solid #3c4450; background: #232831; }
+  #stage { position: relative; flex: 1; min-height: 0; background: #000; }
+  #stage video, #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #stage video { object-fit: contain; }
+  #stage canvas { cursor: crosshair; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button { background: #3a424e; color: #eee; border: 1px solid #4a5260; border-radius: 4px; padding: 5px 9px; cursor: pointer; font: inherit; }
+  button:hover { border-color: #EE312E; }
+  button.on { background: #EE312E; border-color: #EE312E; color: #fff; }
+  #seek { flex: 1; accent-color: #EE312E; }
+  #time { font-variant-numeric: tabular-nums; min-width: 70px; }
+  input[type=text] { flex: 1; background: #1e232a; color: #eee; border: 1px solid #4a5260; border-radius: 4px; padding: 6px; font: inherit; }
+  textarea { flex: 1; background: #1e232a; color: #eee; border: 1px solid #4a5260; border-radius: 4px; padding: 6px; font: inherit; resize: vertical; }
+  textarea:focus { outline: none; border-color: #EE312E; }
+  input[type=text]:focus { outline: none; border-color: #EE312E; }
+  #list { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  #list li { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid #3c4450; cursor: pointer; }
+  #list li:hover { background: #313944; }
+  #list .t { color: #EE312E; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #list .x { flex: 1; word-break: break-word; }
+  #list .s { color: #9aa3b0; font-size: 12px; }
+  #list .d { padding: 0 6px; align-self: flex-start; background: none; border-color: transparent; color: #6f7886; }
+  #list li:hover .d { color: #eee; }
+  #list:empty::before { content: 'No notes yet. Pause, type a note, then Add note.'; display: block; padding: 12px 6px; color: #6f7886; font-size: 12px; }
+  .hint { color: #9aa3b0; font-size: 12px; }
+  .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pane[hidden] { display: none; }
+  /* Right panel: tab bar (navigation), then sections. Tabs use an underline; controls use filled buttons. */
+  .tabs { display: flex; border-bottom: 1px solid #3c4450; flex: none; }
+  .tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 12px 0 10px; color: #9aa3b0; font-weight: 600; letter-spacing: .02em; }
+  .tabs button:hover { color: #eee; background: #2a303a; border-color: transparent; }
+  .tabs button.on { background: none; color: #fff; border-bottom-color: #EE312E; }
+  .sec { padding: 12px; border-bottom: 1px solid #333a45; display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .sec.grow { flex: 1; min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .sec.foot { border-bottom: 0; border-top: 1px solid #333a45; }
+  .label { color: #9aa3b0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .spacer { flex: 1; }
+  .seg { display: inline-flex; background: #1a1e24; border: 1px solid #4a5260; border-radius: 6px; padding: 2px; }
+  .seg button { background: none; border: 0; border-radius: 4px; padding: 4px 14px; color: #b8c0cc; }
+  .seg button.on { background: #4f5968; border: 0; color: #fff; }
+  button.ghost { background: none; border-color: transparent; color: #b8c0cc; }
+  button.ghost:hover { border-color: #4a5260; color: #eee; }
+  button.primary { background: #EE312E; border-color: #EE312E; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #d42825; border-color: #d42825; }
+  button:disabled { opacity: .45; cursor: default; }
+  #mic.on { background: #EE312E; border-color: #EE312E; }
+  #text { width: 100%; flex: none; }
+  #scriptList { flex: 1; overflow-y: auto; padding: 4px 12px; }
+  .vl { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; margin: 2px 0; }
+  .vl .at { color: #9aa3b0; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .vl textarea { grid-column: 1 / -1; grid-row: 2; resize: none; overflow: hidden; }
+  .vl .acts { display: flex; gap: 2px; }
+  .vl .acts button { background: none; border-color: transparent; color: #9aa3b0; font-size: 11px; padding: 1px 6px; }
+  .vl .acts button:hover { border-color: #4a5260; color: #eee; }
+  .gap { font-size: 11px; padding: 2px 0; background: none; border: 0; color: #6f7886; display: block; }
+  .gap:hover { color: #eee; }
+  details#cutBox { margin-top: 10px; }
+  details#cutBox summary { cursor: pointer; color: #9aa3b0; }
+  #scriptErr { color: #ff8a80; }
+</style>
+</head>
+<body>
+<div id="left">
+  <div id="stage"><video id="vid" playsinline></video><canvas id="cv"></canvas></div>
+  <div class="row">
+    <button id="play">Play</button>
+    <input id="seek" type="range" min="0" max="1000" value="0">
+    <span id="time">0:00.0</span>
+  </div>
+  <div class="row">
+    <button data-skip="-5">-5s</button><button data-skip="-1">-1s</button>
+    <button data-skip="1">+1s</button><button data-skip="5">+5s</button>
+    <span style="width:12px"></span>
+    <span id="speeds"></span>
+    <input id="picker" type="file" accept="video/*" hidden>
+    <button id="pick">Pick file</button>
+  </div>
+  <div class="hint">Space play/pause. Arrows seek 1 s, Shift+arrows seek 5 s. Draw on the picture while paused.</div>
+</div>
+<div id="right">
+  <div class="tabs" role="tablist"><button id="tabNotes" class="on" role="tab" aria-selected="true">Notes</button><button id="tabScript" role="tab" aria-selected="false">Script</button></div>
+  <div id="notesPane" class="pane">
+    <div class="sec">
+      <div class="label">Draw on the video</div>
+      <div class="row">
+        <div class="seg"><button id="rect" class="on">Rect</button><button id="oval">Oval</button></div>
+        <span class="spacer"></span><button id="clear" class="ghost">Clear shapes</button>
+      </div>
+      <span id="pending" class="hint"></span>
+    </div>
+    <div class="sec">
+      <div class="label">New note</div>
+      <textarea id="text" rows="3" placeholder="Note at the current time (Cmd+Enter adds)"></textarea>
+      <div class="row"><button id="mic">Dictate</button><span class="spacer"></span><button id="add" class="primary">Add note</button></div>
+      <div id="micHint" class="hint" hidden>Dictation needs http://localhost, not file://.</div>
+    </div>
+    <div class="sec grow"><ul id="list"></ul></div>
+    <div class="sec foot"><div class="row"><button id="copy">Copy notes</button><button id="json">Download JSON</button><span id="msg" class="hint"></span></div></div>
+  </div>
+  <div id="scriptPane" class="pane" hidden>
+    <div id="scriptNote" class="hint" hidden style="padding: 8px 12px 0">Read-only. Open the http link from review.sh to edit.</div>
+    <div id="scriptList"></div>
+    <div class="sec foot">
+      <div id="scriptErr"></div>
+      <div id="scriptInfo" class="hint"></div>
+      <div class="row"><button id="scriptSave" class="primary">Save</button><button id="scriptCancel" class="ghost">Cancel</button><span class="spacer"></span><button id="scriptApply">Apply</button></div>
+      <div id="applyBox" hidden><textarea id="applyText" rows="8" readonly style="width:100%"></textarea></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d');
+let path = new URLSearchParams(location.search).get('v') || '';
+let notes = [];          // [{t, text, shapes}] sorted by t
+let pending = [];        // shapes that join the next note
+let viewShapes = [];     // shapes of the note we jumped to
+let tool = 'rect';
+let drag = null;         // {x0, y0, x1, y1} in fractions while the mouse is down
+
+/* Purpose: m:ss.s text for a time in seconds.
+   Usage: fmt(67.43) gives "1:07.4".
+   Gotcha: floors to a tenth so the text never runs ahead of the video. */
+function fmt(s) {
+  const tenths = Math.floor(s * 10 + 1e-6);
+  return Math.floor(tenths / 600) + ':' + String(Math.floor(tenths / 10) % 60).padStart(2, '0') + '.' + (tenths % 10);
+}
+
+/* Purpose: the visible video picture inside the element, without letterbox bars.
+   Usage: pictureRect() returns {x, y, w, h} in canvas pixels.
+   Gotcha: before metadata loads, videoWidth is 0, so we fall back to the full box. */
+function pictureRect() {
+  const W = cv.clientWidth, H = cv.clientHeight, vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!vw || !vh) return { x: 0, y: 0, w: W, h: H };
+  const k = Math.min(W / vw, H / vh);
+  const w = vw * k, h = vh * k;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+
+/* Purpose: redraw all visible shapes on the canvas.
+   Usage: call after any change to shapes, size, or play state.
+   Gotcha: shapes show only while the video is paused. */
+function redraw() {
+  cv.width = cv.clientWidth; cv.height = cv.clientHeight;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!vid.paused) return;
+  const r = pictureRect();
+  ctx.strokeStyle = '#EE312E'; ctx.lineWidth = 3;
+  const all = [...viewShapes, ...pending];
+  if (drag) all.push(dragShape());
+  for (const s of all) {
+    const x = r.x + s.x * r.w, y = r.y + s.y * r.h, w = s.w * r.w, h = s.h * r.h;
+    ctx.beginPath();
+    if (s.type === 'oval') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    else ctx.rect(x, y, w, h);
+    ctx.stroke();
+  }
+  $('pending').textContent = pending.length ? pending.length + ' shape(s) for next note' : '';
+}
+
+/* Purpose: turn the current mouse drag into a normalized shape.
+   Usage: dragShape() returns {type, x, y, w, h} with fractions of the picture.
+   Gotcha: handles drags to the left or up by using min and abs. */
+function dragShape() {
+  const x = Math.min(drag.x0, drag.x1), y = Math.min(drag.y0, drag.y1);
+  return { type: tool, x, y, w: Math.abs(drag.x1 - drag.x0), h: Math.abs(drag.y1 - drag.y0) };
+}
+
+/* Purpose: mouse position as fractions of the visible picture, clamped to 0-1.
+   Usage: frac(event) returns [fx, fy].
+   Gotcha: points over the letterbox bars clamp to the picture edge. */
+function frac(e) {
+  const b = cv.getBoundingClientRect(), r = pictureRect();
+  const c = (v) => Math.max(0, Math.min(1, v));
+  return [c((e.clientX - b.left - r.x) / r.w), c((e.clientY - b.top - r.y) / r.h)];
+}
+
+cv.addEventListener('mousedown', (e) => {
+  if (!vid.paused) return;
+  const [x, y] = frac(e);
+  drag = { x0: x, y0: y, x1: x, y1: y };
+});
+window.addEventListener('mousemove', (e) => {
+  if (!drag) return;
+  [drag.x1, drag.y1] = frac(e);
+  redraw();
+});
+window.addEventListener('mouseup', () => {
+  if (!drag) return;
+  const s = dragShape();
+  drag = null;
+  if (s.w > 0.005 && s.h > 0.005) pending.push(s);
+  redraw();
+});
+
+/* Purpose: save notes for this video path in localStorage.
+   Usage: save() after every change to notes.
+   Gotcha: the key is the video path, so a renamed file starts with an empty list.
+   Over http it also POSTs (after 500 ms of quiet) the same JSON as Download JSON to serve.mjs; a failure keeps localStorage only. */
+let postTimer = 0, pendingPost = null;
+function save() {
+  localStorage.setItem('review-notes:' + path, JSON.stringify(notes));
+  if (location.protocol === 'file:') return;
+  if (pendingPost && pendingPost.video !== path) post(pendingPost.video, pendingPost.body); // other video still waiting: send it now
+  pendingPost = { video: path, body: JSON.stringify({ video: path, notes }) }; // captured now: a video switch must not change what the timer sends
+  clearTimeout(postTimer);
+  postTimer = setTimeout(() => { const p = pendingPost; pendingPost = null; post(p.video, p.body); }, 500); // bursts of edits send one POST
+}
+function post(video, body) {
+  fetch('/notes?video=' + encodeURIComponent(video), { method: 'POST', body })
+    .then((r) => { if (!r.ok) throw 0; say('Saved to feedback/'); }, () => {});
+}
+
+/* Purpose: render the sorted note list.
+   Usage: renderNotes() after load, add, or delete.
+   Gotcha: shape text uses the stored fractions rounded to 2 decimals. */
+function renderNotes() {
+  const ul = $('list'); ul.innerHTML = '';
+  notes.forEach((n, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="t"></span><span class="x"></span><button class="d">x</button>';
+    li.querySelector('.t').textContent = fmt(n.t);
+    const x = li.querySelector('.x');
+    x.textContent = n.text;
+    if (n.shapes.length) {
+      const s = document.createElement('div'); s.className = 's';
+      s.textContent = n.shapes.length + ' shape(s)'; x.appendChild(s);
+    }
+    li.onclick = () => jump(n);
+    li.querySelector('.d').onclick = (e) => { e.stopPropagation(); notes.splice(i, 1); save(); renderNotes(); };
+    ul.appendChild(li);
+  });
+}
+
+/* Purpose: jump the video to a note and show its shapes.
+   Usage: click a note in the list.
+   Gotcha: pauses first, because shapes only draw while paused. */
+function jump(n) {
+  vid.pause();
+  vid.currentTime = n.t;
+  viewShapes = n.shapes; pending = [];
+  redraw();
+}
+
+/* Purpose: add a note at the current time with the pending shapes.
+   Usage: Add note button or Cmd/Ctrl+Enter in the text box.
+   Gotcha: an empty text with no shapes adds nothing. */
+function addNote() {
+  const text = $('text').value.trim();
+  if (!text && !pending.length) return;
+  notes.push({ t: Math.round(vid.currentTime * 10) / 10, text, shapes: pending });
+  notes.sort((a, b) => a.t - b.t);
+  stopDictation();
+  pending = []; viewShapes = []; $('text').value = '';
+  save(); renderNotes(); redraw();
+}
+
+/* Purpose: build the Markdown text, one line per note.
+   Usage: toMarkdown() returns a string like "- 1:07.4: text [rect x=0.12 y=0.30 w=0.20 h=0.08]".
+   Gotcha: a note with several shapes gets several bracket groups. */
+function toMarkdown() {
+  return notes.map((n) => '- ' + fmt(n.t) + ': ' + n.text + n.shapes.map((s) =>
+    ' [' + s.type + ' x=' + s.x.toFixed(2) + ' y=' + s.y.toFixed(2) + ' w=' + s.w.toFixed(2) + ' h=' + s.h.toFixed(2) + ']').join('')).join('\n');
+}
+
+/* Purpose: show a short status message next to the buttons.
+   Usage: say('Copied').
+   Gotcha: clears itself after 2 seconds. */
+function say(t) { $('msg').textContent = t; setTimeout(() => { $('msg').textContent = ''; }, 2000); }
+
+/* Purpose: load a video source and its saved notes.
+   Usage: load('drafts/x.mp4') or load(name, blobUrl) for a picked file.
+   Gotcha: python http.server ignores Range requests, so Chrome cannot seek a streamed
+   video. Over http (serve.mjs supports Range) we use the plain URL. Under file:// we fetch a blob first. */
+function load(p, src) {
+  path = p; vid.src = src || '';
+  // Ignore a slow fetch if another video was loaded since.
+  if (!src && location.protocol !== 'file:') vid.src = p;
+  else if (!src) fetch(p).then((r) => r.blob()).then((b) => { if (path === p) vid.src = URL.createObjectURL(b); }, () => { if (path === p) vid.src = p; });
+  notes = JSON.parse(localStorage.getItem('review-notes:' + path) || '[]');
+  pending = []; viewShapes = [];
+  renderNotes();
+}
+
+/* Purpose: pause or resume playback.
+   Usage: togglePlay() from the button or Space.
+   Gotcha: play() returns a promise that can reject; we ignore that. */
+function togglePlay() { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); }
+
+/* Purpose: move the playhead by a number of seconds.
+   Usage: skip(-5).
+   Gotcha: clamped to 0 and the duration. */
+function skip(d) { vid.currentTime = Math.max(0, Math.min(vid.duration || 0, vid.currentTime + d)); }
+
+vid.addEventListener('play', () => { viewShapes = []; $('play').textContent = 'Pause'; redraw(); });
+vid.addEventListener('pause', () => { $('play').textContent = 'Play'; redraw(); });
+vid.addEventListener('loadedmetadata', redraw);
+vid.addEventListener('seeked', redraw);
+vid.addEventListener('timeupdate', () => {
+  $('time').textContent = fmt(vid.currentTime);
+  if (vid.duration) $('seek').value = (vid.currentTime / vid.duration) * 1000;
+});
+window.addEventListener('resize', () => { redraw(); growAll(); });
+$('seek').addEventListener('input', (e) => { vid.currentTime = (e.target.value / 1000) * (vid.duration || 0); });
+$('play').onclick = togglePlay;
+document.querySelectorAll('[data-skip]').forEach((b) => { b.onclick = () => skip(+b.dataset.skip); });
+
+[0.25, 0.5, 1, 1.5, 2].forEach((r) => {
+  const b = document.createElement('button');
+  b.textContent = r + 'x'; b.onclick = () => {
+    vid.playbackRate = r;
+    document.querySelectorAll('#speeds button').forEach((x) => x.classList.toggle('on', x === b));
+  };
+  if (r === 1) b.classList.add('on');
+  $('speeds').appendChild(b);
+});
+
+$('pick').onclick = () => $('picker').click();
+$('picker').onchange = (e) => { const f = e.target.files[0]; if (f) load(f.name, URL.createObjectURL(f)); };
+
+$('rect').onclick = () => { tool = 'rect'; $('rect').classList.add('on'); $('oval').classList.remove('on'); };
+$('oval').onclick = () => { tool = 'oval'; $('oval').classList.add('on'); $('rect').classList.remove('on'); };
+$('clear').onclick = () => { pending = []; viewShapes = []; redraw(); };
+$('add').onclick = addNote;
+$('text').addEventListener('focus', () => vid.pause());
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addNote(); } });
+$('copy').onclick = () => navigator.clipboard.writeText(toMarkdown()).then(() => say('Copied'), () => say('Copy blocked'));
+$('json').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ video: path, notes }, null, 2)], { type: 'application/json' }));
+  a.download = (path.split('/').pop() || 'video') + '.notes.json'; a.click();
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text')) return;
+  const step = e.shiftKey ? 5 : 1;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); skip(-step); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); skip(step); }
+});
+
+// Dictation: hidden when the browser has no speech API.
+const SR = window.webkitSpeechRecognition;
+// Stops dictation when a note is added, so later speech does not refill the cleared box.
+let stopDictation = () => {};
+if (!SR) $('mic').hidden = true;
+else {
+  if (location.protocol === 'file:') $('micHint').hidden = false;
+  const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true;
+  let base = '';
+  rec.onresult = (e) => { $('text').value = (base + ' ' + [...e.results].map((r) => r[0].transcript).join('')).trim(); };
+  rec.onend = () => $('mic').classList.remove('on');
+  stopDictation = () => { if ($('mic').classList.contains('on')) rec.abort(); };
+  $('mic').onclick = () => {
+    if ($('mic').classList.contains('on')) { rec.stop(); return; }
+    vid.pause(); base = $('text').value; $('mic').classList.add('on');
+    try { rec.start(); } catch (_) { $('mic').classList.remove('on'); }
+  };
+}
+
+/* Script tab: the voice lines as plain text boxes, saved as a new vo-lines.<ts>.json, then Apply copies a prompt with the script and notes for Claude Code.
+   baseText is the text of the last saved file (or vo-lines.json); savedName is that file's name.
+   lines is [{o: original object, text, at (seconds or undefined), out (true = "Not in the video")}] in shown order. */
+let baseText = null, savedName = 'vo-lines.json', lines = [], folder = ''; // folder: absolute path, from the server's X-Folder header
+const served = location.protocol !== 'file:';
+const scriptInfo = (t) => { $('scriptInfo').textContent = t; };
+
+/* Purpose: m:ss for a time in seconds (floored). Usage: mss(67.4) gives "1:07". */
+const mss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* Purpose: fill lines from the text of a vo-lines file.
+   Usage: loadLines(text). Gotcha: lines with an "at" sort by it (stable); lines without one go to "Not in the video". */
+function loadLines(text) {
+  const arr = JSON.parse(text);
+  const mk = (o) => ({ o, text: o.text || '', at: o.at, out: o.at === undefined });
+  const vid_ = arr.filter((o) => o.at !== undefined).sort((a, b) => a.at - b.at).map(mk);
+  lines = [...vid_, ...arr.filter((o) => o.at === undefined).map(mk)];
+  renderScript();
+}
+
+/* Purpose: make a textarea as tall as its text. Usage: grow(ta). Gotcha: a hidden pane measures 0, so showTab calls growAll. */
+function grow(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+const growAll = () => document.querySelectorAll('#scriptList textarea').forEach(grow);
+
+/* Purpose: draw both lists from lines.
+   Usage: renderScript() after any add, delete or move. Typing does not call it, so focus stays. */
+function renderScript() {
+  const box = $('scriptList'); box.innerHTML = '';
+  const wasOpen = !!(box.querySelector('#cutBox') || {}).open;
+  const mkGap = (parent, out, idx) => {
+    const g = document.createElement('button'); g.className = 'gap'; g.textContent = '+ line'; g.disabled = !served;
+    g.onclick = () => { lines.splice(idx, 0, { o: {}, text: '', at: undefined, out }); renderScript(); };
+    parent.appendChild(g);
+  };
+  const section = (parent, out) => {
+    const idxs = lines.map((l, i) => i).filter((i) => lines[i].out === out);
+    const first = idxs.length ? idxs[0] : lines.findIndex((l) => l.out) < 0 ? lines.length : lines.findIndex((l) => l.out);
+    mkGap(parent, out, first);
+    idxs.forEach((i) => {
+      const l = lines[i], row = document.createElement('div'); row.className = 'vl';
+      row.innerHTML = '<span class="at"></span><textarea rows="1" spellcheck="true"></textarea><span class="acts"><button class="mv"></button><button class="del" title="Delete">x</button></span>';
+      row.querySelector('.at').textContent = out ? '' : l.at !== undefined ? mss(l.at) : 'new time pending';
+      const ta = row.querySelector('textarea'); ta.value = l.text; ta.readOnly = !served;
+      ta.oninput = () => { l.text = ta.value; grow(ta); };
+      ta.onfocus = () => vid.pause();
+      const mv = row.querySelector('.mv'); mv.textContent = out ? 'Use in video' : 'Remove from video'; mv.disabled = !served;
+      mv.onclick = () => { l.out = !l.out; l.at = undefined; if (!l.out) { lines.splice(i, 1); lines.splice(lastVideoIdx() + 1, 0, l); } renderScript(); };
+      const del = row.querySelector('.del'); del.disabled = !served;
+      del.onclick = () => { lines.splice(i, 1); renderScript(); };
+      parent.appendChild(row);
+      mkGap(parent, out, i + 1);
+    });
+  };
+  section(box, false);
+  const det = document.createElement('details'); det.id = 'cutBox'; det.open = wasOpen;
+  det.innerHTML = '<summary></summary>';
+  det.querySelector('summary').textContent = 'Not in the video (' + lines.filter((l) => l.out).length + ')';
+  box.appendChild(det);
+  section(det, true);
+  growAll();
+}
+const lastVideoIdx = () => lines.reduce((m, l, i) => (l.out ? m : i), -1);
+
+/* Purpose: build the vo-lines JSON text from lines.
+   Usage: scriptJson() returns the file text, one line object per row; it also gives new lines their id (n1, n2, ...).
+   Gotcha: every key except text is kept; "at" is dropped for lines with no time. */
+function scriptJson() {
+  const used = new Set(lines.map((l) => l.o.id).filter(Boolean));
+  let n = 0;
+  const ordered = [...lines.filter((l) => !l.out), ...lines.filter((l) => l.out)];
+  return '[\n' + ordered.map((l) => {
+    const o = { ...l.o };
+    if (!o.id) { do { n++; } while (used.has('n' + n)); o.id = 'n' + n; used.add(o.id); }
+    o.text = l.text;
+    if (l.out || l.at === undefined) delete o.at;
+    return ' ' + JSON.stringify(o);
+  }).join(',\n') + '\n]\n';
+}
+
+/* Purpose: switch the right panel between Notes and Script.
+   Usage: showTab('script'). Gotcha: the first Script view fetches vo-lines.json. */
+function showTab(name) {
+  const s = name === 'script';
+  $('notesPane').hidden = s; $('scriptPane').hidden = !s;
+  $('tabNotes').classList.toggle('on', !s); $('tabScript').classList.toggle('on', s);
+  $('tabNotes').setAttribute('aria-selected', !s); $('tabScript').setAttribute('aria-selected', s);
+  if (s && baseText === null) {
+    $('scriptNote').hidden = served;
+    ['scriptSave', 'scriptCancel', 'scriptApply'].forEach((id) => { $(id).disabled = !served; });
+    fetch('vo-lines.json').then((r) => { if (!r.ok) throw 0; folder = decodeURI(r.headers.get('X-Folder') || ''); return r.text(); })
+      .then((t) => { baseText = t; loadLines(t); }, () => scriptInfo('Cannot read vo-lines.json here.'));
+  }
+  if (s) growAll();
+}
+
+/* Purpose: save the script as a new vo-lines.<ts>.json through the server.
+   Usage: await saveScript() returns true when the script is saved or unchanged.
+   Gotcha: after a save, each line keeps the saved object, so a new line keeps its n-id. */
+async function saveScript() {
+  $('scriptErr').textContent = '';
+  if (baseText === null) return true;
+  const text = scriptJson();
+  if (JSON.stringify(JSON.parse(text)) === JSON.stringify(JSON.parse(baseText))) return true;
+  try {
+    const r = await fetch('/script', { method: 'POST', body: text });
+    if (!r.ok) throw new Error(await r.text());
+    savedName = (await r.json()).name; baseText = text; scriptInfo('Saved as ' + savedName);
+    const ordered = [...lines.filter((l) => !l.out), ...lines.filter((l) => l.out)];
+    const saved = JSON.parse(text);
+    lines = ordered.map((l, i) => ({ ...l, o: saved[i] }));
+    renderScript();
+    return true;
+  } catch (e) { $('scriptErr').textContent = 'Save failed: ' + e.message; return false; }
+}
+
+/* Purpose: save the script, then copy one prompt for the PM to paste into Claude Code.
+   Usage: Apply button. The prompt holds the folder, the draft, the script file and every note as Markdown.
+   Gotcha: if the browser refuses the clipboard, the prompt shows in a box below so the PM can copy it by hand. */
+async function applyScript() {
+  if (!(await saveScript())) return;
+  $('applyBox').hidden = true;
+  const text = 'Apply my review of this demo video with the demo-video skill.\n' +
+    'Folder: ' + folder + '\nDraft: ' + path + '\nScript: ' + savedName + ' (compare with vo-lines.json)' +
+    '\nNotes:\n' + (toMarkdown() || '- none');
+  try { await navigator.clipboard.writeText(text); scriptInfo('Prompt copied. Paste it into Claude Code.'); }
+  catch (_) { $('applyText').value = text; $('applyBox').hidden = false; scriptInfo('Copy failed. Copy the prompt below.'); }
+}
+
+$('tabNotes').onclick = () => showTab('notes');
+$('tabScript').onclick = () => showTab('script');
+$('scriptSave').onclick = saveScript;
+$('scriptCancel').onclick = () => { if (baseText !== null) loadLines(baseText); $('scriptErr').textContent = ''; };
+$('scriptApply').onclick = applyScript;
+
+if (path) load(path);
+</script>
+</body>
+</html>

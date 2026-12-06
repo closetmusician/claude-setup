@@ -1,6 +1,6 @@
 ---
 name: lead-orchestrator2
-description: The default for ALL orchestration and heavy coding work (owner, 2026-11-17). Use for 'build this feature', 'implement the plan', 'orchestrate', 'fan out N agents', 'spawn agent teams', 'max parallel subagents', 'work through the backlog', audits, multi-doc research, and live-site debugging. Feature mode runs arm D as a Workflow script - Codex spec fix, code only, Codex review with one row per REQ, up to 2 fix rounds, no TDD. Also has backlog, investigate-audit and live-debug modes. Use lead-orchestrator only when the user names it. NOT for Tier 0/1 work (a small fix, or one medium job for one worker).
+description: "Default for orchestration and heavy coding: feature mode (arm D), backlog, investigate-audit, live-debug. Use on 'build this feature', 'implement the plan', 'orchestrate', 'fan out N agents', 'work through the backlog'. NOT for Tier 0/1 work. lead-orchestrator only when named."
 ---
 
 <!-- ABOUTME: lead-orchestrator2: the default orchestration skill (owner, 2026-11-17), run through Workflow scripts. -->
@@ -47,7 +47,7 @@ First match wins, so a debug-and-fix ask takes the Debug and fix row even when `
 | `parallelism` | # independent units, cap 10 per wave | "max parallel", "max N agents" |
 | `question_budget` | Safe part first, then at most 1 batched AskUserQuestion, only for a decision only Yu-Kuan can make | "ask me all questions"; "don't ask" = 0, state assumptions |
 | `progress_cadence` | one line per workflow return, or ~every 5 min | "report per wave", "quiet" |
-| `model_per_role` | fixed inside the scripts: gates haiku · architect/QA/coder/lanes/probes sonnet · review/synthesis/critic/verify opus | lane `model` arg in lo-audit only |
+| `model_per_role` | fixed inside the scripts: gates haiku · architect/QA/coder/lanes/probes sonnet · review/synthesis/critic/verify opus | none: lo-audit lanes always run on sonnet (owner, 2026-12-05) |
 | `qa_cycles` | feature 2 (VIBE `light` 1) · backlog 1 · investigate-audit 0 · live-debug 1 | "skip QA" skips QA cycles only; the verifier is not a QA cycle and always runs (owner rule) |
 | `context_self_contained` | true: all context travels in args and prompts | "search memory first" |
 
@@ -173,10 +173,11 @@ Never name `deliverable_path` like a report (`REPORT.md`, `*report*.md`). A buil
 ```
 Workflow({scriptPath: "<run_dir>/lo-audit.js",
   args: {run_dir, spec_path, scope, deliverable_path, golden_ref, req_map?, lanes: [{id, prompt, model}],
-         repo?, test_dir?, test_cmd?}})
+         repo?, test_dir?, test_cmd?, owner_more_lanes?}})
 ```
+**Lane cap (owner, 2026-12-05):** at most 6 lanes. Merge lanes to fit. For more, ask the owner first and pass `owner_more_lanes` with the owner's words. Without it, the script returns `escalate`.
 **Code audit** (the ask is about code, or wants repro tests): pass `repo`, `test_dir` (the repo's own test dir, relative, e.g. `test`) and `test_cmd` (the repo test command, e.g. `npm test`). Never put repro tests under the run dir, and never forbid writes to the test dir in the scope spec. Split lanes by failure path or data flow (for example: retrieval → prompt, prompt → written output, prior fixes), never one lane per file. The script then adds a `writers` lane (every writer, retry, resend, refresh, cache and fail-open filter) when you did not give one, runs an opus completeness critic after synthesis (at most one gap loop of up to 4 sonnet lanes), and runs a sonnet repro probe next to the verifier. The probe checks that each repro test sits in `test_dir`, runs under `test_cmd`, has no absolute path, fails on an assertion, and passes once the proposed fix is applied in a scratch copy. The verifier also blocks a fix that weakens a stated safety check without an argument (fix-ctx-002: B proposed to narrow the context-ask detectors).
-Lane `model` is `sonnet` for extraction/search and `opus` for judgment (never `fable`). A dead lane is re-run once, then logged as a hole. The opus verifier runs AFTER synthesis and re-derives the synthesizer's claims. Deliver with per-claim tags: `[VERIFIED — verification.md #4]` / `[UNVERIFIED — reason]`. The deliverable's top part may hold an UNVERIFIED claim only with its tag inline. The return lists them in `unverified_claims`. The session never repeats an UNVERIFIED claim in a reply, status update, summary or handoff without its tag.
+Lanes always run on sonnet (owner, 2026-12-05). The script ignores the lane `model` value, but it still rejects `fable`. Opus judgment happens in synthesis, the critic and the verifier. A dead lane is re-run once, then logged as a hole. The opus verifier runs AFTER synthesis and re-derives the synthesizer's claims. Deliver with per-claim tags: `[VERIFIED — verification.md #4]` / `[UNVERIFIED — reason]`. The deliverable's top part may hold an UNVERIFIED claim only with its tag inline. The return lists them in `unverified_claims`. The session never repeats an UNVERIFIED claim in a reply, status update, summary or handoff without its tag.
 
 ## MODE: live-debug (in session, no workflow)
 

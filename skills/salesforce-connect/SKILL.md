@@ -1,6 +1,6 @@
 ---
 name: salesforce-connect
-description: "Connect Claude Code to Diligent's Salesforce org (diligent.lightning.force.com) via the official @salesforce/mcp server. Uses the sf CLI's browser OAuth login (survives Okta SSO/MFA, no admin needed) — no secret file. Read-only by default (SOQL query). Use to query Salesforce data (accounts, opportunities, cases) directly in the session."
+description: "Connect Claude Code to Diligent's Salesforce org via @salesforce/mcp and sf CLI browser login. Read-only SOQL by default. Use on 'query Salesforce', accounts, opportunities, cases, 'connect to Salesforce'."
 ---
 
 <!-- ABOUTME:

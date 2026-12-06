@@ -30,6 +30,8 @@ const CRITIC = { type: 'object', properties: { uncovered: LIST, path: STR }, req
 const PROBE = { type: 'object', properties: { checked: INT, bad_tests: LIST, survivors: LIST, path: STR },
   required: ['checked', 'bad_tests', 'survivors', 'path'] }
 const MAX_GAPS = 4
+// Owner cap (2026-12-05): two 10-agent PM audits on 2026-12-04 showed lane count drives audit size.
+const MAX_LANES = 6
 
 // ---- Arguments ---------------------------------------------------------------------------
 const A = args || {}
@@ -40,6 +42,9 @@ if (missing.length) return fail(`missing args: ${missing.join(', ')}`)
 if (!Array.isArray(A.lanes) || !A.lanes.length) return fail('lanes must be a non-empty array of {id, prompt, model}')
 const badLane = A.lanes.find((l) => !l || !l.id || !l.prompt || (l.model && !MODELS.includes(l.model)))
 if (badLane) return fail(`bad lane ${JSON.stringify(badLane)}: needs id, prompt, and model in ${MODELS.join('/')} (fable is review-only)`)
+const moreLanesOk = typeof A.owner_more_lanes === 'string' && A.owner_more_lanes.trim() !== ''
+if (A.lanes.length > MAX_LANES && !moreLanesOk)
+  return fail(`${A.lanes.length} lanes is over the cap of ${MAX_LANES}. Merge lanes, or ask the owner and pass owner_more_lanes with the owner's words.`)
 // Code audit (round 2): a repo means repro tests, so they must live in the repo's real test dir
 // and run under its real test command (fix-ctx-002: B's tests sat in docs/temp with /tmp paths).
 const CODE = typeof A.repo === 'string' && A.repo.trim() !== ''
@@ -60,7 +65,7 @@ const WRITERS_PROMPT = [
   'For each writer: entry function -> write call (file:line), which checks run, which checks are missing.',
 ].join(' ')
 const lanes = CODE && !A.lanes.some((l) => l.id === 'writers' || l.kind === 'writers')
-  ? [...A.lanes, { id: 'writers', prompt: WRITERS_PROMPT, model: 'opus' }]
+  ? [...A.lanes, { id: 'writers', prompt: WRITERS_PROMPT, model: 'sonnet' }]
   : A.lanes
 const verification = `${A.run_dir}/verification.md`
 const open_items = []
@@ -109,7 +114,8 @@ const deadLane = (r) => !r || !String(r.out_file || '').trim()
 // ---- Lanes: fan out, one re-run per dead lane --------------------------------------------
 phase('Lanes')
 const laneResults = await pipeline(lanes, async (l) => {
-  const tier = l.model || 'sonnet'
+  // Owner (2026-12-05): lanes always run on sonnet; opus judgment sits in synth, critic and verify.
+  const tier = 'sonnet'
   let r = await agent(lanePrompt(l, ''), { agentType: 'build-worker', label: `lane:${l.id}`, phase: 'Lanes', model: tier, schema: LANE })
   if (deadLane(r)) {
     r = await agent(lanePrompt(l, 'the previous worker for this lane returned nothing'),

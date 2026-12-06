@@ -1,0 +1,15 @@
+{
+ "_note": "Format example. The host, selectors and pages are placeholders. Name the file after the site host, for example app.example.com.json, or name it in a shot with \"site\".",
+ "selectors": {
+  "inboxTab": "text=Inbox",
+  "searchBox": "input[placeholder='Search']",
+  "trashIcon": "[data-test=trash-icon]"
+ },
+ "pages": {
+  "home": "https://app.example.com/home",
+  "inbox": "https://app.example.com/inbox"
+ },
+ "found": ["Search box filters the inbox", "Inbox opens the list in one click"],
+ "notFound": ["You cannot drag meetings in the planner"],
+ "oneWayDoors": ["Archive", "Close account", "@trashIcon"]
+}

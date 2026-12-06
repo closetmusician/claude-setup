@@ -1,6 +1,6 @@
 ---
 name: garry-review
-description: "RETIRED. Do not pick this skill for new work. Review of code just written now lives in pr-review-pr --written (~/.claude/skills/pr-review-pr/personas/code-quality.md). If asked to 'review what I just wrote', 'check my code', or 'review before I commit', or if a pipeline prompt says to use garry-review, run pr-review-pr --written (add --agent in a pipeline)."
+description: "RETIRED. Do not pick for new work. For any review of code just written, or a pipeline that names garry-review, run pr-review-pr --written (add --agent in a pipeline)."
 argument-hint: "[use /pr-review-pr --written instead]"
 ---
 

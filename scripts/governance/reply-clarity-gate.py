@@ -2,7 +2,7 @@
 # ABOUTME: Sends two OpenJev requests, turns the answers into a fitted score, and blocks above a fixed limit.
 # ABOUTME: Also blocks a reply that asks the owner to choose but has no Good:, Bad: and Recommend: lines.
 # ABOUTME: Fails open: any error means no block. Numbers live in policy/reply-gate.json. Spec: docs/plans/harness/reply-clarity-guard/reply-gate-spec.md.
-# ABOUTME: Switches: HARNESS_REPLY_CLARITY=0 turns it off; HARNESS_REPLY_GATE=log scores and logs but never blocks.
+# ABOUTME: Switches: HARNESS_REPLY_CLARITY=0 off; HARNESS_REPLY_GATE=log never blocks; =preview prints a verdict and writes only the answer cache (Stop reuses it, spec: docs/plans/harness/reply-hide-display-spec.md REQ-9).
 import hashlib
 import json
 import math
@@ -17,6 +17,9 @@ HOME = os.path.expanduser('~/.claude')
 POLICY_FILE = os.path.join(HOME, 'policy', 'reply-gate.json')
 LOG_FILE = os.path.join(HOME, 'state', 'clarity', 'reply-log.jsonl')
 TURNS_DIR = os.path.expanduser('~/.claude/state/clarity/gate-turns')  # one rewrite counter file per session
+CACHE_DIR = os.path.join(HOME, 'state', 'clarity', 'preview-cache')  # one preview answer file per session
+CACHE_MAX_AGE_S = 600
+CACHE_WAIT_S = 2.0  # Stop and the display hook's preview run at the same time; Stop waits this long for its answers
 GOVERNANCE = os.path.join(HOME, 'scripts', 'governance')
 clarity_jev = clarity_names = None  # loaded inside run(), so a missing helper fails open
 
@@ -397,6 +400,78 @@ def conf_of(answers, questions):
     return out
 
 
+def answers_key(text, policy):
+    """Purpose: the cache key for one pair of AI requests: everything the AI sees, nothing else.
+    Usage: key = answers_key(text, policy); preview saves under it, Stop looks it up.
+    Gotchas: the message is built the same way as in ask_both(). Whitespace runs become one space,
+    so a trailing newline from a lagging transcript in preview does not cause a miss at Stop."""
+    message = ' '.join(clarity_jev.redact(text)[0][:policy['max_chars']].split())
+    parts = [policy['model'], policy['reader_zero_context'], policy['reader_owner'], policy['questions_a'], policy['questions_b'], message]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def cache_path(session):
+    """Purpose: the preview answer file for one session. Usage: path = cache_path(sid).
+    Gotchas: same hashed name as turns_path(), in its own folder."""
+    return os.path.join(CACHE_DIR, os.path.basename(turns_path(session)))
+
+
+def cache_save(session, key, a, b, policy):
+    """Purpose: save the preview's validated answers, numbers only, so Stop can skip its AI requests.
+    Usage: cache_save(sid, key, answers_a, answers_b, policy); call only after both pass answers_ok.
+    Gotchas: never raises; a failed write only means Stop makes its own requests. Atomic replace, mode 0o600.
+    Also deletes cache files older than 1 day, so ended sessions leave nothing behind."""
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        path = cache_path(session)
+        tmp = '%s.%d.tmp' % (path, os.getpid())
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NONBLOCK, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            json.dump({'key': key, 'time': time.time(), 'a': conf_of(a, policy['questions_a']),
+                       'b': conf_of(b, policy['questions_b'])}, fh)
+        os.replace(tmp, path)
+        for name in os.listdir(CACHE_DIR):  # delete other sessions' files older than 1 day
+            old = os.path.join(CACHE_DIR, name)
+            try:
+                if time.time() - os.path.getmtime(old) > 86400:
+                    os.remove(old)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
+def cache_load(session, key, policy):
+    """Purpose: return the preview's answers for this exact AI input, or None.
+    Usage: hit = cache_load(sid, key, policy) -> (answers_a, answers_b) or None.
+    Gotchas: never raises. A missing or unreadable file, another key, an age over CACHE_MAX_AGE_S
+    or answers that fail answers_ok all give None, and the caller sends fresh requests."""
+    try:
+        with open(cache_path(session), encoding='utf-8') as fh:
+            e = json.load(fh)
+        if e.get('key') != key or not 0 <= time.time() - e['time'] < CACHE_MAX_AGE_S:
+            return None
+        a, b = e['a'], e['b']
+        if answers_ok(a, policy['questions_a']) and answers_ok(b, policy['questions_b'], ('unexplained_ref',)):
+            return a, b
+    except Exception:
+        pass
+    return None
+
+
+def cache_wait(session, key, policy):
+    """Purpose: at Stop, wait up to CACHE_WAIT_S for the preview's answers, because the preview runs at the same time.
+    Usage: hit = cache_wait(sid, key, policy) -> (answers_a, answers_b) or None.
+    Gotchas: waits only when the session already has a cache file, so a session without the display hook never waits.
+    Checks every 0.1 s; 2 s plus the 3 s request deadline stays inside the 7 s alarm."""
+    end = time.monotonic() + CACHE_WAIT_S
+    while True:
+        hit = cache_load(session, key, policy)
+        if hit or time.monotonic() >= end or not os.path.exists(cache_path(session)):
+            return hit
+        time.sleep(0.1)
+
+
 def run(raw, rec):
     """Purpose: do the whole Stop hook job for one payload. Usage: reason = run(stdin_text, rec); returns the block reason or None. rec is filled in place.
     Gotchas: does not log; main() prints the decision first, then logs. Never raises."""
@@ -410,7 +485,7 @@ def run(raw, rec):
         payload = json.loads(raw)
         rec['session_id'] = payload.get('session_id')
         active = bool(payload.get('stop_hook_active'))
-        mode = 'log' if os.environ.get('HARNESS_REPLY_GATE') == 'log' else 'block'
+        mode = {'log': 'log', 'preview': 'preview'}.get(os.environ.get('HARNESS_REPLY_GATE'), 'block')
         rec.update(mode=mode, stop_hook_active=active, blocked=False, block_reasons=[], skipped=None, error=None)
         policy = json.load(open(POLICY_FILE))
         rec['policy'] = policy.get('version')
@@ -423,16 +498,29 @@ def run(raw, rec):
         rec.update(text_hash=hashlib.sha256(text.encode()).hexdigest(), chars=len(text), words=len(text.split()))
         if len(text) < policy['min_chars']:
             rec['skipped'] = 'short'
+            rec['preview'] = 'pass'
             return None
-        (a, ms_a), (b, ms_b) = ask_both(text, policy)
-        rec.update(ms_a=ms_a, ms_b=ms_b)
+        sid = str(rec.get('session_id'))
+        key = answers_key(text, policy)
+        hit = None if mode == 'preview' else cache_wait(sid, key, policy)
+        rec['cache'] = 'hit' if hit else 'miss'
+        if hit:
+            a, b = hit
+        else:
+            (a, ms_a), (b, ms_b) = ask_both(text, policy)
+            rec.update(ms_a=ms_a, ms_b=ms_b)
         if not (answers_ok(a, policy['questions_a']) and answers_ok(b, policy['questions_b'], ('unexplained_ref',))):
             rec['error'] = 'invalid_answers'
             return None
+        if mode == 'preview':
+            cache_save(sid, key, a, b, policy)
         r = score_reply(text, a, b, policy)
         names = [n for n in clarity_names.new_names(clarity_jev.redact(text)[0], known) if '[SECRET]' not in n]
         reason = None
-        sid = str(rec.get('session_id'))
+        if mode == 'preview':  # read-only: no counter write, no round-2 claim
+            round_no = rewrite_round(r, 'block', gate_blocks(sid, turn), policy['choice']['max_rewrites'])
+            rec['preview'] = 'block' if round_no else 'pass'
+            return None
         count = gate_blocks(sid, turn) if active else 0  # a fresh Stop (flag false) always starts at round 1
         round_no = rewrite_round(r, mode, count, policy['choice']['max_rewrites'])
         if round_no == 2 and not (claim_round2(sid, turn) and note_block(sid, turn, 2)):
@@ -475,6 +563,11 @@ def main():
         reason = run(sys.stdin.read(), rec)
     except BaseException as e:
         rec['error'] = type(e).__name__
+    if os.environ.get('HARNESS_REPLY_GATE') == 'preview':  # display hook asks: one verdict line, no log, even after an early error
+        verdict = rec.get('preview') if not rec.get('error') else 'error'
+        sys.stdout.write(json.dumps({'preview': verdict or 'error'}))
+        sys.stdout.flush()
+        return
     if reason:
         try:
             sys.stdout.write(json.dumps({'decision': 'block', 'reason': reason}, ensure_ascii=False))

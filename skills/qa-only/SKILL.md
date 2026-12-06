@@ -1,17 +1,7 @@
 ---
 name: qa-only
 version: 2.0.0
-description: >-
-  Report-only QA: tests a web app the user built like a real user and produces
-  a structured report with health score, screenshots, and repro steps — never
-  edits code, by contract. Trigger phrases: "qa report only", "just report
-  bugs", "test but don't fix", "bug report", "check for bugs". Safe on repos
-  the user doesn't want touched, and the correct QA skill for the QA role
-  under VIBE orchestration (R10). Optionally appends read-only root-cause
-  pointers and offers /investigate for P0/P1s at the end. Routing boundary:
-  verify/find bugs in something the user built → /qa or /qa-only (report +
-  score); navigation/research/one-off interactions → /browse. NOT for the
-  test-fix-verify loop — /qa. NOT for root-causing one known bug — /investigate.
+description: "Report-only QA of a web app you built: health score, screenshots, repro steps. Never edits code. Use on 'qa report only', 'just report bugs', 'test but don't fix'. NOT for the test-fix loop (/qa), one known bug (/investigate) or page automation (/browse)."
 allowed-tools:
   - Bash
   - Read

@@ -1,6 +1,6 @@
-# ABOUTME: Stop hook for the hide-trick test. For a flagged session it runs the reply gates
-# ABOUTME: one after another. The first block wins. If none block, it prints the reply back
-# ABOUTME: as a systemMessage, because reply-hide.py hid it on screen.
+# ABOUTME: Stop hook for the hide trick. For a flagged session it runs the reply gates one after another.
+# ABOUTME: The first block wins. If none block and reply-hide.py did not already show the reply,
+# ABOUTME: it prints the reply back as a systemMessage (the fallback, with Claude Code's "Stop says:" label).
 # ABOUTME: Any error also prints the reply back, so a hidden reply is never lost.
 # ABOUTME: Unflagged sessions: no-op. skip-if-hidden.sh stops the normal entries double-running.
 import json
@@ -8,7 +8,10 @@ import os
 import subprocess
 import sys
 
-FLAG_DIR = os.path.expanduser('~/.claude/state/reply-hide')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from importlib import import_module
+hide = import_module('reply-hide')  # shares flagged() and last_shown() with the display hook
+
 GATES = [
     ['/Users/yklin/.claude/scripts/ste-lint.sh'],
     ['python3', '-I', os.path.expanduser('~/.claude/scripts/governance/reply-clarity-gate.py')],
@@ -40,7 +43,7 @@ def main():
     except ValueError:
         return
     sid = payload.get('session_id', '')
-    if not sid or not os.path.exists(os.path.join(FLAG_DIR, sid)):
+    if not sid or not hide.flagged(sid):
         return
     reply = payload.get('last_assistant_message') or ''
     try:
@@ -55,6 +58,9 @@ def main():
                 return
     except Exception:
         pass
+    last = hide.last_shown(sid) or {}
+    if last.get('shown') is True and last.get('hash') == hide.text_hash(reply):
+        return  # the display hook already showed this reply as normal text
     if reply.strip():
         sys.stdout.write(json.dumps({'systemMessage': reply}, ensure_ascii=False))
 

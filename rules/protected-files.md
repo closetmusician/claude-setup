@@ -1,3 +1,12 @@
+---
+# Loads only when a protected file, a rule or a skill is touched. Owner yes, 2026-11-28: saves ~0.7k tokens per session.
+paths:
+  - "**/CLAUDE.md"
+  - "**/vibe-manual.md"
+  - "**/rules/*.md"
+  - "**/docs/plans/harness/*.md"
+  - "**/skills/**/SKILL.md"
+---
 # Protected Files
 
 Do not delete, move, empty or overwrite these files with empty content: CLAUDE.md and skills route to them every session. The git-safety hook blocks `rm` and `git rm` of CLAUDE.md, vibe-manual.md, vibe-protocol.md, code-style.md and protected-files.md. This rule alone protects the rest.

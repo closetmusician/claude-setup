@@ -6,7 +6,7 @@
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
     "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
     "MAX_THINKING_TOKENS": "128000",
-    "SLASH_COMMAND_TOOL_CHAR_BUDGET": "16000",
+    "SLASH_COMMAND_TOOL_CHAR_BUDGET": "22000",
     "CLAUDE_CODE_ENABLE_AUTO_MODE": "1",
     "CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": "1"
   },
@@ -74,6 +74,7 @@
     ],
     "defaultMode": "auto"
   },
+  "model": "sonnet",
   "hooks": {
     "PreToolUse": [
       {
@@ -488,6 +489,11 @@
           },
           {
             "type": "command",
+            "command": "python3 -I /Users/yklin/.claude/scripts/governance/run-watch-format-gate.py",
+            "timeout": 5000
+          },
+          {
+            "type": "command",
             "command": "/Users/yklin/.claude/scripts/governance/completion-gate-sentinel-check.sh",
             "timeout": 10000
           },
@@ -603,6 +609,10 @@
           {
             "type": "command",
             "command": "/Users/yklin/.claude/scripts/codex-cli-nudge.sh"
+          },
+          {
+            "type": "command",
+            "command": "/Users/yklin/.claude/scripts/bot-bus/inbox-drain.py"
           }
         ]
       }
@@ -614,7 +624,7 @@
           {
             "type": "command",
             "command": "python3 -I /Users/yklin/.claude/scripts/governance/reply-hide.py",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }
@@ -635,7 +645,8 @@
     "typescript-lsp@claude-plugins-official": true,
     "typesafe@typesafe-ai": true,
     "pendo-analytics@pendo-plugins": false,
-    "fast-compact@fast-compact": true
+    "fast-compact@fast-compact": true,
+    "gemini@agy-plugin-cc": true
   },
   "extraKnownMarketplaces": {
     "code-review-graph": {
@@ -666,6 +677,12 @@
       "source": {
         "source": "directory",
         "path": "/Users/yklin/.claude/plugins/local/fast-compact"
+      }
+    },
+    "agy-plugin-cc": {
+      "source": {
+        "source": "github",
+        "repo": "arcobaleno64/agy-plugin-cc"
       }
     }
   },

@@ -25,23 +25,9 @@ Opus 5.5 chairs sessions (D7). The chair does Tier 0 work itself (CLAUDE.md task
 ## 2. What "never does the work" means
 
 A Fable session may NOT edit files, write files, or run a command that changes state.
-It has exactly one allowlist — the paperwork an orchestrator owns:
-
-- `docs/plans/**`
-- `qa/**`
-- `handoffs/**`
-- `specs/` directories, and any file named `*spec*.md`
-- any file named `*review*.md` (this covers `T-XXX-ready-for-review.md`)
-- `ORCHESTRATION.md`
-
-Everything else is delegated.
-
-Git splits in two, because commit sequencing is an orchestrator duty (dispatch-protocol
-Rule 10). Fable MAY move work forward: `add`, `commit`, `push`, `tag`, and every read-only
-command (`status`, `log`, `diff`, `show`, `fetch`). Fable may NOT rewrite or discard what
-exists: `apply`, `checkout`, `switch`, `restore`, `reset`, `revert`, `merge`, `rebase`,
-`stash`, `clean`, `rm`, `mv`, `cherry-pick`, `init`, `config`, `filter-branch`. Those are hands-on repair
-work, so they go to a worker.
+It may only write orchestrator paperwork (plans, specs, reviews, handoffs). In git it may
+only add, commit, push, tag and read. Everything else is delegated. The exact file and git
+allowlist: `~/.claude/docs/plans/harness/model-roles-decisions.md` §2.
 
 ## 3. What every session owes its subagents
 

@@ -68,10 +68,10 @@ await test('4. Verifier contradicted twice: one synth fix, no third verifier, es
   assert.match(r.calls.filter((c) => c.kind === 'verify')[1].prompt, /round 2/i)
 })
 
-await test('5. Every call has an allowed model; lane tier passes through; synth and verify opus', async () => {
+await test('5. Every call has an allowed model; lanes always sonnet; synth and verify opus', async () => {
   const r = await run()
   for (const c of r.calls) assert.ok(ALLOWED_MODELS.includes(c.model), `${c.label} model=${c.model}`)
-  assert.equal(r.calls.find((c) => c.label === 'lane:security').model, 'opus')
+  assert.equal(r.calls.find((c) => c.label === 'lane:security').model, 'sonnet')
   assert.equal(r.calls.find((c) => c.kind === 'synth').model, 'opus')
   assert.equal(r.calls.find((c) => c.kind === 'verify').model, 'opus')
 })

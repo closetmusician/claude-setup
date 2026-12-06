@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- ABOUTME: Small local mock-up page for the recorder example. -->
+<!-- ABOUTME: Shows a Coming soon badge on a planned feature, for shots of ideas not built yet. -->
+<!-- ABOUTME: Record it with the mockup shot in shots.json (serve mode, no sign-in). -->
+<!-- ABOUTME: Replace the text and layout with the planned screen. -->
+<!-- ABOUTME: Keep it one file with no network calls. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock-up</title>
+<style>
+  body { margin: 0; font: 20px/1.4 system-ui, sans-serif; color: #282E37; background: #f4f5f7; }
+  header { padding: 24px 48px; background: #fff; border-bottom: 1px solid #d5d8de; font-weight: 700; font-size: 26px; }
+  main { padding: 48px; }
+  .card { position: relative; width: 640px; padding: 32px; background: #fff; border: 1px solid #d5d8de; border-radius: 12px; }
+  .badge { position: absolute; top: 16px; right: 16px; padding: 6px 14px; border-radius: 999px; background: #EE312E; color: #fff; font-size: 16px; font-weight: 700; }
+  button { margin-top: 16px; padding: 10px 20px; font-size: 18px; border: 1px solid #d5d8de; border-radius: 8px; background: #fff; }
+</style>
+</head>
+<body>
+<header>Board Portal</header>
+<main>
+  <div class="card" id="planned">
+    <span class="badge" data-test="coming-soon">Coming soon</span>
+    <h2>Agenda assistant</h2>
+    <p>Draft the agenda from last meeting's minutes.</p>
+    <button id="open">Open preview</button>
+  </div>
+</main>
+</body>
+</html>

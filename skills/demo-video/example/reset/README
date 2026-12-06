@@ -1,0 +1,5 @@
+Put per-site reset and setup scripts here, for example reset/<site>-clean.mjs. Plain Node, no packages.
+A shot runs one before its video starts: "before": "reset/<name>.mjs". It runs as node <script> in the video folder.
+The local app is already running then. The script gets DEMO_BASE_URL (empty for a remote site) and DEMO_SHOT_ID.
+A non-zero exit or 60 s with no end stops that shot. The reset is not in the video.
+Never put keys or sign-in data in a script. Never point a reset at a shared live site.

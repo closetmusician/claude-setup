@@ -1,6 +1,6 @@
 ---
 name: speed-tune
-description: "Weekly self-tune for wall-clock speed: read the speed report, score last week's change, then make ONE change to the biggest bucket. Use when the session-start line says \"Run /speed-tune\", or on \"why is Claude slow\", \"speed report\", \"make yourself faster\", \"/speed-tune\". NOT for the speed of a product app (that is investigate or a perf task)."
+description: "Weekly self-tune for Claude's wall-clock speed: read the speed report, score last week's change, make ONE change. Use on 'Run /speed-tune', 'why is Claude slow', 'speed report', 'make yourself faster'. NOT for product app speed (investigate)."
 ---
 
 <!-- ABOUTME:

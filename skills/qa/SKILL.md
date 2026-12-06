@@ -1,19 +1,7 @@
 ---
 name: qa
 version: 3.0.0
-description: >-
-  Finds bugs in a web app the user built by testing it like a real user, and
-  produces a report + health score + screenshots; on explicit request it also
-  fixes each bug in source with one atomic commit per fix and re-verifies.
-  Default mode is verify-and-summarize (report only, no code edits); the fix
-  loop runs only when the user explicitly asks for fixes. Trigger phrases:
-  "qa this", "test this site", "run QA", "does this work?", "find bugs"
-  (verify mode); "test and fix", "fix what's broken", "--fix" (fix mode).
-  Works on running apps AND local HTML files. Routing boundary: verify/find
-  bugs in something the user built → /qa or /qa-only (report + score);
-  navigation/research/one-off browser interactions → /browse. NOT for
-  report-only-by-contract runs on code the user doesn't want touched —
-  /qa-only. NOT for root-causing one known bug — /investigate.
+description: "Test a web app you built like a real user. Gives a report, health score and screenshots; fixes bugs only on request. Use on 'qa this', 'test this site', 'find bugs', 'test and fix' (--fix). NOT for report-only (/qa-only), one known bug (/investigate) or page automation (/browse)."
 allowed-tools:
   - Bash
   - Read

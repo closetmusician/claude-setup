@@ -1,14 +1,6 @@
 ---
 name: jira-update
-description: |
-  Flesh out Jira tickets with implementation details, commit links, status
-  transitions, and assignments. Works on epics + children or individual
-  tickets. Use when asked to "update jira", "flesh out tickets",
-  "sync jira with commits", or "update ticket details".
-  Also creates Jira epics + stories from eng design docs. Use when asked to
-  "create jira from design doc", "break down into tickets", or
-  "create tickets from spec".
-  NOT for Confluence page updates (→ atlassian-update).
+description: "Flesh out Jira tickets (details, commit links, transitions) or create epics and stories from design docs. Use on 'update jira', 'sync jira with commits', 'create jira from design doc', 'break down into tickets'. NOT for Confluence (atlassian-update)."
 argument-hint: "<ticket-key-or-url | --from-doc <path>> [--epic <parent-key>]"
 ---
 

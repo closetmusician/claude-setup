@@ -1,0 +1,19 @@
+{
+  "description": "Demo-video safety checks: no .env loading into a shell, no storageState() in setInterval.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/deny-env-source.py\"", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/deny-storagestate-interval.py\"", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

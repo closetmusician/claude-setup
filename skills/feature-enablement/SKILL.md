@@ -1,6 +1,6 @@
 ---
 name: feature-enablement
-description: Use when a PM or product marketer needs sales or customer success enablement for a feature (messaging foundation, battle cards, FAQs, competitive positioning, sales 1-pagers, demo scripts), or when PRD details, Pendo usage evidence or Gong customer-call feedback must inform product messaging. Triggers include 'create enablement docs', 'build a battle card', 'sales 1-pager', 'demo script', 'competitive positioning'.
+description: "Sales and customer-success enablement for a feature: messaging, battle cards, FAQs, competitive positioning, 1-pagers, demo scripts, from PRD, Pendo and Gong evidence. Use on 'create enablement docs', 'build a battle card', 'sales 1-pager', 'demo script'."
 ---
 # ABOUTME: Generates sales/CS enablement content from PRDs and designs
 # ABOUTME: Creates messaging foundation doc (7-section template) then derives downstream assets

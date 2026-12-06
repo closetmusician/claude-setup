@@ -1,6 +1,6 @@
 ---
 name: pr-review-pr
-description: "Comprehensive PR-diff review: provenance-checked scope, specialized reviewer agents, a skeptical verifier pass, and a findings-disposition gate. Canonical LOCAL PR-diff review skill — when this and pr-review-toolkit:review-pr, code-review:code-review, or the built-in /review all match, use this one. Use when the user says 'review this PR', 'check this PR', 'look at PR #N', 'pre-landing review', 'review what changed since my last review' (--since-last-review), 'compare PRs 42 and 43' / 'which of these PRs should we merge' (--compare; supersedes multi-pr-review), or 'review what I just wrote' / 'check my code before I commit' (--written, with --agent in pipelines; supersedes garry-review). NOT for: style-guide conformance only (use pr-review-toolkit:code-reviewer), structural-safety-only checks (use review — 'safety review'), plan/design docs (use plan-eng-review)."
+description: "Full PR-diff review with specialist reviewers and a verifier. The default local PR review. Use on 'review this PR', 'compare PRs' (--compare), 'review what I just wrote' (--written). NOT for style-only (pr-review-toolkit:code-reviewer), safety (review) or plans (plan-eng-review)."
 argument-hint: "[pr-number(s)] [aspects|personas] [--since-last-review] [--compare] [--prd path] [--written] [--agent]"
 allowed-tools: ["Bash", "Glob", "Grep", "Read", "Task", "Write", "Edit", "AskUserQuestion"]
 ---

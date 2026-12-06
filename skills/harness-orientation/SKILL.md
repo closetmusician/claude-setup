@@ -1,16 +1,6 @@
 ---
 name: harness-orientation
-description: >-
-  Five-minute orientation for a fresh session working in the ~/.claude harness
-  itself: the CLAUDE.md context chain and on-demand rules, where operating
-  doctrine lives, the safety stack, memory stores and routing, what runs
-  automatically (hooks + schedules + launchd), and how to check live state with
-  probe commands. Fire at the start of any session that will modify the harness
-  (skills, hooks, settings, rules, doctrine, schedules) or when you are unsure
-  where something lives or whether it is on. NOT a substitute for the doctrine
-  files it points to (read those on their triggers) and NOT for orienting in a
-  product/app repo (use codebase-mapping). This skill is a map with probes, not
-  a source of truth — verify volatile facts live.
+description: "Five-minute map of the ~/.claude harness: context chain, doctrine, safety stack, memory, hooks, schedules, live probes. Use at the start of any session that changes the harness, or when unsure where something lives. NOT for product repos (codebase-mapping)."
 allowed-tools:
   - Bash
   - Read

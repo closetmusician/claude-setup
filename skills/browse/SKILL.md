@@ -1,16 +1,7 @@
 ---
 name: browse
 version: 2.0.0
-description: >-
-  Fast persistent headless browser CLI for navigation, research, one-off page
-  interactions, screenshots, downloads, and ad-hoc automation (~100ms per
-  command; cookies/tabs/login state persist between calls). Use when the user
-  says "open this URL", "take a screenshot", "download this file", "fill in
-  this form", "check what this page shows", or another task needs browser
-  steps. Routing boundary: verify/find bugs in something the user built →
-  /qa or /qa-only (they produce a report + health score; /browse does not);
-  navigation/research/one-off interactions → /browse. NOT for root-causing a
-  known code bug — use /investigate.
+description: "Fast persistent headless browser CLI for navigation, research, screenshots, downloads, forms and ad-hoc automation. Use on 'open this URL', 'take a screenshot', 'fill in this form'. NOT for finding bugs in your own app (/qa, /qa-only) or root-causing a bug (/investigate)."
 allowed-tools:
   - Bash
   - Read

@@ -8,5 +8,6 @@
 # Gotchas: if jq is missing, the gate always runs (fail open to the normal behaviour).
 INPUT="$(cat)"
 SID="$(printf '%s' "$INPUT" | jq -r '.session_id // empty' 2>/dev/null)"
-[ -n "$SID" ] && [ -f "$HOME/.claude/state/reply-hide/$SID" ] && exit 0
+H="$HOME/.claude/state/reply-hide"
+[ -n "$SID" ] && { [ -f "$H/$SID" ] || { [ "$CLAUDE_CODE_SESSION_ATTENDED" = 1 ] && [ -f "$H/ALL" ]; }; } && exit 0
 printf '%s' "$INPUT" | "$@"

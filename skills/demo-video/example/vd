@@ -1,0 +1,25 @@
+#!/bin/bash
+# ABOUTME: Runs one demo-video command: vd <cmd> args runs vdlib/<cmd>.py or vdlib/<cmd>.mjs.
+# ABOUTME: Run it from the video folder (the folder with vo-lines.json, vo/ and build/).
+# ABOUTME: With no arguments it lists the commands found in vdlib/. New command files need no edit here.
+# ABOUTME: Exit status is the command's own status. Unknown command: 2.
+LIB="$(cd "$(dirname "$0")" && pwd)/vdlib"
+
+if [ $# -eq 0 ]; then
+  echo "usage: vd <command> [args]   (run from the video folder)"
+  echo "commands:"
+  for f in "$LIB"/*.py "$LIB"/*.mjs; do
+    [ -f "$f" ] || continue
+    n="${f##*/}"; case "$n" in _*) continue ;; esac; echo "  ${n%.*}"
+  done | sort -u
+  exit 0
+fi
+
+CMD="$1"; shift
+case "$CMD" in
+  ""|*/*|*..*|.*) echo "vd: bad command name '$CMD'" >&2; exit 2 ;;
+esac
+if [ -f "$LIB/$CMD.py" ]; then PYTHONSAFEPATH=1 exec python3 "$LIB/$CMD.py" "$@"; fi
+if [ -f "$LIB/$CMD.mjs" ]; then exec node "$LIB/$CMD.mjs" "$@"; fi
+echo "vd: unknown command '$CMD'. Run vd with no arguments to list commands." >&2
+exit 2

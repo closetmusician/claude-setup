@@ -1,6 +1,6 @@
 ---
 name: prd-review
-description: "Adversarially review an EXISTING PRD for ambiguities, hidden complexity, and untestable requirements before implementation begins — 5 specialized reviewer personas probe it, findings are triaged, and specifiable fixes are applied to the document. Use when: user says 'review this PRD', 'critique this spec', 'improve this PRD', 'is this PRD ready', 'adversarial review', or when /prd-writer invokes it at Step 7. Also trigger when the user shares an existing PRD and asks if it's implementation-ready. NOT for writing a new PRD from scratch or formalizing rough notes — use /prd-writer."
+description: "Adversarial review of an existing PRD with 5 reviewer personas: finds ambiguity and untestable requirements, applies fixes. Use on 'review this PRD', 'critique this spec', 'is this PRD ready', 'adversarial review'. NOT for writing a PRD (/prd-writer)."
 ---
 
 ## Required Files
